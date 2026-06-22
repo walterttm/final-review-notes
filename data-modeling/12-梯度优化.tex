@@ -1,0 +1,373 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+% 基础宏包
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+% 定理环境设置
+\newtheorem{definition}{定义}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}{引理}[section]
+\newtheorem{corollary}{推论}[section]
+\newtheorem{example}{例子}[section]
+\newtheorem{remark}{注记}[section]
+
+% 自定义颜色框环境
+\newtcolorbox{intuition}{
+    colback=blue!5!white,
+    colframe=blue!75!black,
+    fonttitle=\bfseries,
+    title=【通俗理解与概念由来】,
+    breakable
+}
+
+\newtcolorbox{proofidea}{
+    colback=green!5!white,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    title=【证明思路与细节剖析】,
+    breakable
+}
+
+\newtcolorbox{checklist}{
+    colback=red!5!white,
+    colframe=red!75!black,
+    fonttitle=\bfseries,
+    title=【写作与排版 Checklist】
+}
+
+\newtcolorbox{examfocus}{
+    colback=orange!5!white,
+    colframe=orange!80!black,
+    fonttitle=\bfseries,
+    title=【考试重点与避坑指南】,
+    breakable
+}
+
+% 数学符号简写
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\Y}{\mathcal{Y}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\Lc}{\mathcal{L}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\thetah}{\hat{\theta}}
+\newcommand{\xb}{\boldsymbol{x}}
+\newcommand{\wb}{\boldsymbol{w}}
+\newcommand{\yb}{\boldsymbol{y}}
+
+\title{\textbf{数据建模与分析 讲义：第十二章}\\ \large 梯度优化方法}
+\author{基于李航《统计学习方法》附录及课程扩展}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{checklist}
+\textbf{本章写作自检清单：}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{符号一致性}：目标函数 $f(\theta)$，学习率 $\eta$，梯度 $\nabla f(\theta)$。
+    \item \textbf{大括号闭合}：严禁在自定义宏或 tcolorbox 参数中出现未匹配的 \texttt{\}}。
+    \item \textbf{枚举环境规范}：所有列表使用 \texttt{enumerate} 或 \texttt{itemize}。
+\end{enumerate}
+\end{checklist}
+
+\tableofcontents
+\newpage
+
+\section{基于梯度的优化方法概述}
+
+\begin{intuition}
+\textbf{优化是什么？}
+想象你站在一座山上，目标是下到山谷（最小化损失函数）。最简单的策略是：环顾四周，找到最陡的下坡方向，走一小步，再重复这个过程。这就是\textbf{梯度下降法}。
+
+但实际中有很多挑战：山路可能有多个山谷（局部最优），有些地方很窄（病态条件），有些方向很宽（鞍点），你可能需要"惯性"才能冲过平坦地带。这就引出了各种改进的优化算法。
+\end{intuition}
+
+\section{梯度下降法}
+
+\begin{definition}[梯度下降法 (Gradient Descent)]
+设目标函数为 $f(\theta)$，$\theta \in \R^d$。梯度下降法的迭代公式为：
+\[
+\theta^{(t+1)} = \theta^{(t)} - \eta \nabla f(\theta^{(t)})
+\]
+其中 $\eta > 0$ 是\textbf{学习率}（Learning Rate），$\nabla f(\theta)$ 是 $f$ 在 $\theta$ 处的梯度。
+\end{definition}
+
+\begin{theorem}[梯度下降法的收敛性]
+设 $f(\theta)$ 是 $L$-smooth 函数（即 $\nabla f$ 是 Lipschitz 连续的，常数为 $L$），且 $f$ 下有界。取学习率 $\eta \leq \frac{1}{L}$，则梯度下降法满足：
+\[
+\min_{1 \leq t \leq T} \|\nabla f(\theta^{(t)})\|^2 \leq \frac{2L(f(\theta^{(1)}) - f^*)}{T}
+\]
+其中 $f^*$ 是 $f$ 的全局最小值。
+\end{theorem}
+
+\begin{proof}
+\textbf{证明思路}：
+\begin{enumerate}
+    \item 由 $L$-smooth 性质，有下降引理：
+    \[
+    f(\theta - \eta \nabla f(\theta)) \leq f(\theta) - \eta \|\nabla f(\theta)\|^2 + \frac{L\eta^2}{2} \|\nabla f(\theta)\|^2
+    \]
+    \item 取 $\eta = \frac{1}{L}$：
+    \[
+    f(\theta^{(t+1)}) \leq f(\theta^{(t)}) - \frac{1}{2L} \|\nabla f(\theta^{(t)})\|^2
+    \]
+    \item 累加：
+    \[
+    f(\theta^{(T)}) - f(\theta^{(1)}) \leq -\frac{1}{2L} \sum_{t=1}^{T} \|\nabla f(\theta^{(t)})\|^2
+    \]
+    \item 因此：
+    \[
+    \sum_{t=1}^{T} \|\nabla f(\theta^{(t)})\|^2 \leq 2L(f(\theta^{(1)}) - f(\theta^{(T)})) \leq 2L(f(\theta^{(1)}) - f^*)
+    \]
+    \item 取最小值即得结论。$\square$
+\end{enumerate}
+\end{proof}
+
+\begin{examfocus}
+\textbf{学习率的选择至关重要}：
+\begin{itemize}
+    \item 学习率过大：可能震荡甚至发散。
+    \item 学习率过小：收敛太慢。
+    \item 常用策略：固定学习率、线性衰减、余弦衰减、自适应学习率。
+\end{itemize}
+\end{examfocus}
+
+\section{随机梯度下降 (SGD)}
+
+\begin{definition}[随机梯度下降]
+当目标函数是期望形式 $f(\theta) = \frac{1}{N} \sum_{i=1}^{N} f_i(\theta)$ 时，计算完整梯度需要遍历全部 $N$ 个样本，代价高昂。
+
+SGD 每次随机抽取一个样本来估计梯度：
+\[
+\theta^{(t+1)} = \theta^{(t)} - \eta \nabla f_{i_t}(\theta^{(t)})
+\]
+其中 $i_t$ 是第 $t$ 步随机选择的样本索引。
+
+\textbf{Mini-batch SGD}（更常用）：
+\[
+\theta^{(t+1)} = \theta^{(t)} - \eta \cdot \frac{1}{B} \sum_{i \in \mathcal{B}_t} \nabla f_i(\theta^{(t)})
+\]
+其中 $\mathcal{B}_t$ 是第 $t$ 步的批次（batch），大小为 $B$。
+\end{definition}
+
+\begin{theorem}[SGD 的收敛性]
+设 $f(\theta)$ 是凸函数且 $L$-smooth，mini-batch SGD 使用学习率 $\eta_t = \frac{\eta_0}{\sqrt{T}}$，则：
+\[
+\E[f(\bar{\theta}^{(T)}) - f(\theta^*)] \leq O\left(\frac{1}{\sqrt{T}}\right)
+\]
+其中 $\bar{\theta}^{(T)} = \frac{1}{T} \sum_{t=1}^{T} \theta^{(t)}$ 是时间的平均。
+\end{theorem}
+
+\section{动量法 (Momentum)}
+
+\begin{intuition}
+\textbf{为什么要加动量？}
+想象一个球从山坡上滚下来。如果没有动量，球在每个点都只看当前的坡度，可能会在小的起伏中来回震荡。但有动量后，球会"记住"之前的运动方向 —— 在平缓处加速冲过去，在陡峭处减速。
+
+这就像开车：踩油门后不会立刻停下，而是有惯性带着车继续前进。
+\end{intuition}
+
+\begin{definition}[动量法 (Polyak Momentum)]
+引入速度变量 $\boldsymbol{v}_t$：
+\[
+\boldsymbol{v}_t = \gamma \boldsymbol{v}_{t-1} + \eta \nabla f(\theta^{(t)})
+\]
+\[
+\theta^{(t+1)} = \theta^{(t)} - \boldsymbol{v}_t
+\]
+其中 $\gamma \in [0, 1)$ 是\textbf{动量系数}（Momentum Coefficient），通常取 0.9。
+
+等价形式（经典动量）：
+\[
+\boldsymbol{v}_t = \gamma \boldsymbol{v}_{t-1} + \nabla f(\theta^{(t)})
+\]
+\[
+\theta^{(t+1)} = \theta^{(t)} - \eta \boldsymbol{v}_t
+\]
+\end{definition}
+
+\begin{proofidea}
+\textbf{动量的效果分析}：
+\begin{enumerate}
+    \item 如果梯度方向一直不变（如沿着山谷底部），动量会累积速度：$\boldsymbol{v}_t \approx \frac{1}{1-\gamma} \nabla f$，等效学习率放大为 $\frac{\eta}{1-\gamma}$。
+    \item 如果梯度方向频繁变化（如在震荡），正负梯度相互抵消，动量抑制震荡。
+    \item $\gamma = 0$ 时退化为普通梯度下降。
+\end{enumerate}
+\end{proofidea}
+
+\section{AdaGrad}
+
+\begin{definition}[AdaGrad 算法]
+AdaGrad（Adaptive Gradient）为每个参数自适应地调整学习率：
+\[
+g_t = \nabla f(\theta^{(t)}), \quad s_t = s_{t-1} + g_t \odot g_t
+\]
+\[
+\theta^{(t+1)} = \theta^{(t)} - \frac{\eta}{\sqrt{s_t + \epsilon}} \odot g_t
+\]
+其中 $s_t \in \R^d$ 是累积的平方梯度，$\epsilon > 0$ 是小常数（防止除以 0），$\odot$ 和 $/$ 都是逐元素运算。
+\end{definition}
+
+\begin{examfocus}
+\textbf{AdaGrad 的问题}：
+\begin{itemize}
+    \item 平方梯度不断累积，$s_t$ 单调递增，导致学习率逐渐趋近于 0，训练提前停止。
+    \item 这对非凸优化问题（如深度学习）特别不利。
+    \item RMSProp 和 Adam 解决了这个问题。
+\end{itemize}
+\end{examfocus}
+
+\section{RMSProp}
+
+\begin{definition}[RMSProp 算法]
+RMSProp 用指数加权移动平均替代累积：
+\[
+s_t = \rho s_{t-1} + (1 - \rho) g_t \odot g_t
+\]
+\[
+\theta^{(t+1)} = \theta^{(t)} - \frac{\eta}{\sqrt{s_t + \epsilon}} \odot g_t
+\]
+其中 $\rho \in (0, 1)$ 是衰减系数，通常取 0.9。
+\end{definition}
+
+\begin{proofidea}
+\textbf{与 AdaGrad 的区别}：
+\begin{enumerate}
+    \item AdaGrad：$s_t = \sum_{\tau=1}^{t} g_\tau^2$（全部累积，单调递增）。
+    \item RMSProp：$s_t = \rho s_{t-1} + (1-\rho)g_t^2$（指数加权平均，只"记住"近期梯度）。
+    \item 因此 RMSProp 的学习率不会无限衰减，适合非凸优化。
+\end{enumerate}
+\end{proofidea}
+
+\newpage
+\section{Adam 优化器}
+
+\begin{intuition}
+\textbf{Adam 为什么这么流行？}
+Adam（Adaptive Moment Estimation）结合了两个想法：
+\begin{enumerate}
+    \item \textbf{动量}（一阶矩）：利用过去的梯度方向，加速收敛。
+    \item \textbf{RMSProp}（二阶矩）：自适应调整每个参数的学习率，抑制震荡。
+\end{enumerate}
+这就像是给优化器装了一个"智能巡航"：既能利用惯性加速，又能根据路况自适应调整速度。
+\end{intuition}
+
+\begin{definition}[Adam 算法]
+\begin{enumerate}
+    \item 初始化：$\theta^{(0)}$，$\boldsymbol{m}_0 = \boldsymbol{0}$，$\boldsymbol{s}_0 = \boldsymbol{0}$。
+    \item 对 $t = 1, 2, \cdots$：
+    \begin{enumerate}
+        \item 采样 mini-batch，计算梯度 $g_t = \nabla_\theta f(\theta^{(t)})$。
+        \item 更新一阶矩估计（均值）：
+        \[
+        \boldsymbol{m}_t = \beta_1 \boldsymbol{m}_{t-1} + (1 - \beta_1) g_t
+        \]
+        \item 更新二阶矩估计（未中心化方差）：
+        \[
+        \boldsymbol{s}_t = \beta_2 \boldsymbol{s}_{t-1} + (1 - \beta_2) g_t \odot g_t
+        \]
+        \item \textbf{偏差修正}（因为 $\boldsymbol{m}_0 = \boldsymbol{s}_0 = \boldsymbol{0}$，初期估计偏向 0）：
+        \[
+        \hat{\boldsymbol{m}}_t = \frac{\boldsymbol{m}_t}{1 - \beta_1^t}, \quad \hat{\boldsymbol{s}}_t = \frac{\boldsymbol{s}_t}{1 - \beta_2^t}
+        \]
+        \item 更新参数：
+        \[
+        \theta^{(t+1)} = \theta^{(t)} - \frac{\eta}{\sqrt{\hat{\boldsymbol{s}}_t} + \epsilon} \odot \hat{\boldsymbol{m}}_t
+        \]
+    \end{enumerate}
+\end{enumerate}
+默认参数：$\eta = 0.001$，$\beta_1 = 0.9$，$\beta_2 = 0.999$，$\epsilon = 10^{-8}$。
+\end{definition}
+
+\begin{proofidea}
+\textbf{为什么需要偏差修正？}
+\begin{enumerate}
+    \item 初始时 $\boldsymbol{m}_0 = \boldsymbol{0}$，$\boldsymbol{s}_0 = \boldsymbol{0}$。
+    \item 早期：$\boldsymbol{m}_1 = (1-\beta_1)g_1$，$\boldsymbol{s}_1 = (1-\beta_2)g_1^2$。
+    \item 由于 $\beta_1, \beta_2 \approx 1$，$(1-\beta_1)$ 和 $(1-\beta_2)$ 都很小（0.1 和 0.001），所以 $\boldsymbol{m}_t$ 和 $\boldsymbol{s}_t$ 初期被严重缩放了。
+    \item 偏差修正除以 $(1-\beta^t)$，随着 $t$ 增大，修正因子趋近于 1，后期影响很小。
+\end{enumerate}
+\end{proofidea}
+
+\section{学习率调度 (Learning Rate Scheduling)}
+
+\begin{definition}[常用学习率调度策略]
+\begin{enumerate}
+    \item \textbf{固定学习率}：$\eta_t = \eta$。
+    \item \textbf{阶梯衰减}（Step Decay）：每经过 $k$ 个 epoch，学习率乘以 $\gamma < 1$：$\eta_t = \eta_0 \cdot \gamma^{\lfloor t/k \rfloor}$。
+    \item \textbf{指数衰减}：$\eta_t = \eta_0 \cdot \gamma^t$。
+    \item \textbf{余弦退火}（Cosine Annealing）：
+    \[
+    \eta_t = \eta_{\min} + \frac{1}{2}(\eta_{\max} - \eta_{\min})\left(1 + \cos\left(\frac{t\pi}{T}\right)\right)
+    \]
+    其中 $T$ 是总训练轮数。
+    \item \textbf{Warmup}：前期线性增加学习率，后期衰减。常用于 Transformer 训练。
+\end{enumerate}
+\end{definition}
+
+\begin{examfocus}
+\textbf{优化算法对比总结}：
+\begin{center}
+\begin{tabular}{|c|c|c|c|}
+\hline
+算法 & 学习率 & 是否自适应 & 特点 \\
+\hline
+GD & 固定 & 否 & 批量梯度下降，每次用全部样本 \\
+SGD & 固定/调度 & 否 & 随机梯度下降，收敛快但有噪声 \\
+Momentum & 固定/调度 & 否 & 引入动量，加速收敛，抑制震荡 \\
+AdaGrad & 自适应 & 是 & 每个参数独立学习率，但学习率单调递减 \\
+RMSProp & 自适应 & 是 & 指数加权，解决 AdaGrad 的学习率衰减问题 \\
+Adam & 自适应 & 是 & 结合动量和 RMSProp，最常用 \\
+\hline
+\end{tabular}
+\end{center}
+\end{examfocus}
+
+\newpage
+\section{本章小结与课后自测}
+
+\subsection{核心公式速查表}
+\begin{enumerate}
+    \item \textbf{梯度下降}：$\displaystyle \theta^{(t+1)} = \theta^{(t)} - \eta \nabla f(\theta^{(t)})$
+    \item \textbf{SGD}：$\displaystyle \theta^{(t+1)} = \theta^{(t)} - \eta \nabla f_{i_t}(\theta^{(t)})$
+    \item \textbf{Momentum}：$\displaystyle \boldsymbol{v}_t = \gamma \boldsymbol{v}_{t-1} + \eta \nabla f(\theta^{(t)})$，$\theta^{(t+1)} = \theta^{(t)} - \boldsymbol{v}_t$
+    \item \textbf{AdaGrad}：$\displaystyle \theta^{(t+1)} = \theta^{(t)} - \frac{\eta}{\sqrt{s_t + \epsilon}} \odot g_t$
+    \item \textbf{RMSProp}：$\displaystyle s_t = \rho s_{t-1} + (1-\rho)g_t^2$
+    \item \textbf{Adam}：$\displaystyle \hat{\boldsymbol{m}}_t = \frac{\boldsymbol{m}_t}{1-\beta_1^t}$，$\displaystyle \hat{\boldsymbol{s}}_t = \frac{\boldsymbol{s}_t}{1-\beta_2^t}$
+\end{enumerate}
+
+\subsection{自测题}
+\begin{enumerate}
+    \item \textbf{推导题}：推导 Adam 的偏差修正公式，说明为什么需要修正。\\
+    \textit{答案：见上面 proofidea。初始 $\boldsymbol{m}_0 = \boldsymbol{s}_0 = \boldsymbol{0}$，导致早期估计偏向 0。}
+
+    \item \textbf{证明题}：证明梯度下降法在 $L$-smooth 条件下的收敛性（下降引理）。\\
+    \textit{答案：$L$-smooth 定义 $\implies f(\boldsymbol{y}) \leq f(\boldsymbol{x}) + \nabla f(\boldsymbol{x})^T(\boldsymbol{y}-\boldsymbol{x}) + \frac{L}{2}\|\boldsymbol{y}-\boldsymbol{x}\|^2$，代入 $\boldsymbol{y} = \boldsymbol{x} - \eta \nabla f(\boldsymbol{x})$ 即得。}
+
+    \item \textbf{简答题}：比较 SGD、Momentum、Adam 的优缺点。\\
+    \textit{答案：SGD 简单但震荡；Momentum 加速但需调学习率；Adam 自适应但可能泛化略差于 SGD。}
+
+    \item \textbf{计算题}：给定 $f(x) = x^2$，用梯度下降法求解，分析学习率对收敛的影响。\\
+    \textit{答案：$x^{(t+1)} = x^{(t)} - 2\eta x^{(t)} = (1-2\eta)x^{(t)}$。收敛条件 $|1-2\eta| < 1$，即 $0 < \eta < 1$。}
+\end{enumerate}
+
+\vspace{1cm}
+\begin{center}
+\textit{--- Chapter 12 End, Course Review Complete ---}
+\end{center}
+
+\end{document}

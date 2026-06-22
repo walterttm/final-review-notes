@@ -1,0 +1,359 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+% 基础宏包
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+% 定理环境设置
+\newtheorem{definition}{定义}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}{引理}[section]
+\newtheorem{corollary}{推论}[section]
+\newtheorem{example}{例子}[section]
+\newtheorem{remark}{注记}[section]
+
+% 自定义颜色框环境
+\newtcolorbox{intuition}{
+    colback=blue!5!white,
+    colframe=blue!75!black,
+    fonttitle=\bfseries,
+    title=【通俗理解与概念由来】,
+    breakable
+}
+
+\newtcolorbox{proofidea}{
+    colback=green!5!white,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    title=【证明思路与细节剖析】,
+    breakable
+}
+
+\newtcolorbox{checklist}{
+    colback=red!5!white,
+    colframe=red!75!black,
+    fonttitle=\bfseries,
+    title=【写作与排版 Checklist】
+}
+
+\newtcolorbox{examfocus}{
+    colback=orange!5!white,
+    colframe=orange!80!black,
+    fonttitle=\bfseries,
+    title=【考试重点与避坑指南】,
+    breakable
+}
+
+% 数学符号简写
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\limsupn}{\limsup_{n\to\infty}}
+\newcommand{\liminfn}{\liminf_{n\to\infty}}
+\newcommand{\supn}{\sup_{k\ge n}}
+\newcommand{\infn}{\inf_{k\ge n}}
+
+\title{\textbf{数学分析 II 讲义：Lecture 5}\\ \large 数项级数收敛性与上下极限}
+\author{基于陈纪修《数学分析》第三版}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{checklist}
+\textbf{作者后续写作自检清单（Lecture 5-16 通用）：}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{大括号闭合问题}：严禁在自定义宏或 tcolorbox 参数中出现未匹配的 \texttt{\}}，避免 ``两个 \texttt{\}\}} 收尾'' 的 Bug，全部采用标准环境参数传递。
+    \item \textbf{枚举环境规范}：所有列表必须使用 \texttt{enumerate}（有序）或 \texttt{itemize}（无序），禁止使用非标准的 list 环境。
+    \item \textbf{数学公式转义}：正文中出现大括号、百分号等必须使用 \texttt{\textbackslash\{}, \texttt{\textbackslash\}}, \texttt{\textbackslash\%} 转义。
+\end{enumerate}
+\end{checklist}
+
+\tableofcontents
+\newpage
+
+\section{数项级数的收敛性 (教材 9.1)}
+
+\subsection{级数的基本概念与收敛定义}
+
+\begin{intuition}
+\textbf{为什么要研究无穷级数？}
+在初等数学中，我们只学过“有限个数”的加法。但是，如果我们想把“无穷多个数”加起来呢？
+比如著名的芝诺悖论（阿基里斯追乌龟）：阿基里斯每次跑到乌龟之前的位置，乌龟又往前走了一小段。这个过程产生了无穷多个距离：$1 + \frac{1}{2} + \frac{1}{4} + \frac{1}{8} + \cdots$。
+古人认为“无穷多个正数加起来一定是无穷大”，但直觉告诉我们，这个和应该是 2。
+为了在数学上严格定义“无穷多个数相加”，数学家巧妙地利用了我们已经学过的工具——\textbf{极限}。我们无法一次性加完无穷个数，但我们可以先加前 $n$ 个（这叫\textbf{部分和}），然后让 $n$ 趋向于无穷大。如果这个部分和的极限存在，我们就说这个“无穷和”是收敛的。
+\end{intuition}
+
+\begin{definition}[级数与部分和]
+给定一个数列 $\{a_n\}$，我们将形式上的无穷和
+\[
+a_1 + a_2 + a_3 + \cdots + a_n + \cdots
+\]
+称为\textbf{数项级数}（简称级数），记作 $\sum_{n=1}^{\infty} a_n$。其中 $a_n$ 称为级数的\textbf{通项}（或一般项）。
+
+级数的前 $n$ 项之和称为\textbf{部分和}（Partial Sum），记作 $S_n$：
+\[
+S_n = \sum_{k=1}^{n} a_k = a_1 + a_2 + \cdots + a_n
+\]
+\end{definition}
+
+\begin{definition}[级数的收敛与发散]
+如果部分和数列 $\{S_n\}$ 当 $n \to \infty$ 时极限存在，即 $\lim_{n\to\infty} S_n = S$（$S$ 为有限实数），则称级数 $\sum_{n=1}^{\infty} a_n$ \textbf{收敛}，并称 $S$ 为该级数的\textbf{和}，记作：
+\[
+\sum_{n=1}^{\infty} a_n = S
+\]
+如果 $\lim_{n\to\infty} S_n$ 不存在（包括极限为 $\pm\infty$ 或震荡），则称该级数\textbf{发散}。
+\end{definition}
+
+\begin{remark}
+\textbf{本质透视}：级数的敛散性问题，\textbf{本质上就是数列 $\{S_n\}$ 的敛散性问题}。级数理论中所有的定理，几乎都可以追溯到数列极限的性质。
+\end{remark}
+
+\subsection{级数收敛的柯西准则}
+
+\begin{intuition}
+\textbf{如何不看极限值，直接判断级数是否收敛？}
+在数列极限中，我们有柯西收敛准则：数列收敛的充要条件是它的项“越往后靠得越近”。
+把这个思想平移到级数上：级数收敛，意味着“越往后加，新加进去的那些项的总和”对整体结果的影响越小，也就是“尾巴”必须趋于 0。
+\end{intuition}
+
+\begin{theorem}[级数收敛的柯西准则]
+级数 $\sum_{n=1}^{\infty} a_n$ 收敛的\textbf{充分必要条件}是：
+\[
+\forall \epsilon > 0, \exists N \in \N^+, \text{使得当 } n > N \text{ 时，对任意正整数 } p, \text{都有}
+\]
+\[
+\left| \sum_{k=n+1}^{n+p} a_k \right| < \epsilon \quad \text{即} \quad |a_{n+1} + a_{n+2} + \cdots + a_{n+p}| < \epsilon
+\]
+\end{theorem}
+
+\begin{proofidea}
+\textbf{证明思路}：
+这个定理的证明非常直接，因为级数收敛 $\iff$ 部分和数列 $\{S_n\}$ 收敛。
+\begin{enumerate}
+    \item 根据数列的柯西收敛准则，$\{S_n\}$ 收敛 $\iff \forall \epsilon > 0, \exists N, \forall n > N, \forall p \in \N^+$，有 $|S_{n+p} - S_n| < \epsilon$。
+    \item 注意到 $S_{n+p} - S_n = \sum_{k=1}^{n+p} a_k - \sum_{k=1}^{n} a_k = \sum_{k=n+1}^{n+p} a_k$。
+    \item 代入即得证。
+\end{enumerate}
+\textbf{细节提醒}：这里的 $p$ 是\textbf{任意}正整数，这意味着不仅是加下一项（$p=1$）要小，加接下来的任意有限项（$p=100, 10000$）的总和也必须很小。这是很多初学者容易忽略的盲区。
+\end{proofidea}
+
+\subsection{级数收敛的必要条件与基本性质}
+
+\begin{theorem}[级数收敛的必要条件]
+若级数 $\sum_{n=1}^{\infty} a_n$ 收敛，则必有 $\lim_{n\to\infty} a_n = 0$。
+\end{theorem}
+
+\begin{proof}
+设级数收敛于 $S$，即 $\lim_{n\to\infty} S_n = S$。
+因为 $a_n = S_n - S_{n-1}$（当 $n \ge 2$ 时），由极限的四则运算法则：
+\[
+\lim_{n\to\infty} a_n = \lim_{n\to\infty} (S_n - S_{n-1}) = \lim_{n\to\infty} S_n - \lim_{n\to\infty} S_{n-1} = S - S = 0
+\]
+\end{proof}
+
+\begin{examfocus}
+\textbf{考试必考易错点（逆命题不成立）}：
+$\lim_{n\to\infty} a_n = 0$ \textbf{推不出}级数收敛！
+\textbf{经典反例}：调和级数 $\sum_{n=1}^{\infty} \frac{1}{n}$。虽然 $\lim_{n\to\infty} \frac{1}{n} = 0$，但该级数是\textbf{发散}的（后续会用积分判别法证明）。
+\textbf{实战应用}：这个定理通常用来做\textbf{发散判别法}（逆否命题）。如果通项 $a_n$ 不趋于 0（比如 $a_n = \frac{n}{n+1} \to 1$），则级数\textbf{必然发散}。
+\end{examfocus}
+
+\begin{theorem}[收敛级数的线性性质]
+若级数 $\sum a_n$ 和 $\sum b_n$ 都收敛，则对任意常数 $\alpha, \beta$，级数 $\sum (\alpha a_n + \beta b_n)$ 也收敛，且：
+\[
+\sum_{n=1}^{\infty} (\alpha a_n + \beta b_n) = \alpha \sum_{n=1}^{\infty} a_n + \beta \sum_{n=1}^{\infty} b_n
+\]
+\end{theorem}
+
+\begin{remark}
+\textbf{改变有限项不影响敛散性}：
+在级数中去掉、增加或改变\textbf{有限项}，不会改变级数的敛散性（但会改变收敛时的和）。
+\textbf{通俗理解}：级数研究的是“无穷远处的尾巴”，前面有限的几项就像是大海里的几滴水，决定不了大海的深浅（敛散性）。
+\end{remark}
+
+\newpage
+\section{上下极限 (教材 9.2)}
+
+\subsection{为什么要引入上下极限？}
+
+\begin{intuition}
+\textbf{当数列不收敛时，我们该如何描述它？}
+考虑数列 $a_n = (-1)^n$，即 $-1, 1, -1, 1, \cdots$。它显然不收敛，因为它在两个值之间反复横跳。
+再考虑一个更复杂的数列：$a_n = \sin(n) + \frac{1}{n}$。它不仅在震荡，而且震荡的幅度还在衰减。
+对于这些不收敛的数列，普通的“极限”失效了。但是，我们仍然想知道它的“长期行为”：
+\begin{itemize}
+    \item 这个数列在无穷远处，\textbf{最大能跑到哪里}？（上极限）
+    \item 这个数列在无穷远处，\textbf{最小能跌到哪里}？（下极限）
+\end{itemize}
+\textbf{生活比喻}：就像股票价格，虽然每天上下波动（不收敛），但我们可以研究它的“历史最高价趋势”（上极限）和“历史最低价趋势”（下极限）。上下极限为我们提供了一种在“不收敛”的废墟上建立秩序的工具。
+\end{intuition}
+
+\subsection{上下极限的严格定义与等价刻画}
+
+为了包容那些趋向于无穷的数列，我们首先引入\textbf{扩充实数系} $\overline{\R} = \R \cup \{-\infty, +\infty\}$，并规定 $-\infty < x < +\infty$ 对所有 $x \in \R$ 成立。
+
+\begin{definition}[聚点与子列极限定义法]
+设 $\{a_n\}$ 是一实数列。
+\begin{enumerate}
+    \item \textbf{上极限}（Limit Superior）：记作 $\limsupn a_n$，定义为数列 $\{a_n\}$ 的所有\textbf{收敛子列的极限}（包括 $\pm\infty$）中的\textbf{上确界}（最大值）。
+    \item \textbf{下极限}（Limit Inferior）：记作 $\liminfn a_n$，定义为数列 $\{a_n\}$ 的所有\textbf{收敛子列的极限}中的\textbf{下确界}（最小值）。
+\end{enumerate}
+\end{definition}
+
+\begin{intuition}
+\textbf{这个定义好理解，但不好计算！}
+要找出所有的子列并求极限，这在操作上几乎是不可能的。因此，我们需要一个更具“分析味”、更容易计算的等价定义。
+\end{intuition}
+
+\begin{definition}[确界极限定义法（分析中最常用）]
+设 $\{a_n\}$ 是一实数列。令：
+\[
+b_n = \supn a_k = \sup \{a_n, a_{n+1}, a_{n+2}, \cdots\}
+\]
+\[
+c_n = \infn a_k = \inf \{a_n, a_{n+1}, a_{n+2}, \cdots\}
+\]
+\begin{enumerate}
+    \item 数列 $\{b_n\}$ 是\textbf{单调递减}的（因为随着 $n$ 增大，求上确界的集合在缩小，上确界只会变小或不变）。
+    \item 数列 $\{c_n\}$ 是\textbf{单调递增}的。
+\end{enumerate}
+根据单调有界定理（或扩充实数系中的单调性），$\{b_n\}$ 和 $\{c_n\}$ 必有极限。我们定义：
+\[
+\limsupn a_n = \lim_{n\to\infty} b_n = \lim_{n\to\infty} \supn a_k
+\]
+\[
+\liminfn a_n = \lim_{n\to\infty} c_n = \lim_{n\to\infty} \infn a_k
+\]
+\end{definition}
+
+\begin{examfocus}
+\textbf{核心考点：证明两种定义的等价性}
+这是数分考试中极为常见的证明题。必须掌握如何用 $\epsilon-N$ 语言证明“确界极限”等于“最大的子列极限”。
+\end{examfocus}
+
+\begin{proofidea}
+\textbf{证明思路：证明 $\lim_{n\to\infty} \supn a_k$ 是最大的子列极限}
+设 $L = \lim_{n\to\infty} \supn a_k$（假设 $L$ 为有限实数，$\pm\infty$ 的情况类似）。我们需要证明两件事：
+\begin{enumerate}
+    \item \textbf{存在性}：存在一个子列 $\{a_{n_k}\}$，使得 $\lim_{k\to\infty} a_{n_k} = L$。
+    \item \textbf{最大性}：没有任何子列的极限大于 $L$。
+\end{enumerate}
+
+\textbf{细节剖析（构造子列）}：
+如何构造趋于 $L$ 的子列？利用上确界的定义！
+因为 $b_n = \supn a_k \to L$，对于任意 $\epsilon > 0$，当 $n$ 充分大时，$L - \epsilon < b_n < L + \epsilon$。
+根据上确界的定义，在集合 $\{a_n, a_{n+1}, \cdots\}$ 中，必然存在某个元素 $a_k$（$k \ge n$），使得它非常接近上确界 $b_n$，即 $a_k > b_n - \epsilon > L - 2\epsilon$。
+同时，因为 $a_k \le b_n < L + \epsilon$，所以 $a_k$ 被“夹”在了 $L - 2\epsilon$ 和 $L + \epsilon$ 之间。
+通过不断缩小 $\epsilon$（例如取 $\epsilon = \frac{1}{m}$），并保证每次选取的下标 $k$ 严格递增，我们就能构造出收敛于 $L$ 的子列。
+
+\textbf{细节剖析（证明最大性）}：
+假设存在子列 $a_{m_j} \to L'$ 且 $L' > L$。取 $\epsilon = \frac{L' - L}{2} > 0$。
+当 $j$ 充分大时，$a_{m_j} > L' - \epsilon = L + \epsilon$。
+但这与 $b_n \to L$ 矛盾！因为当 $n$ 充分大时，所有的 $a_k$ ($k \ge n$) 都必须 $\le b_n < L + \epsilon$，不可能有无穷多个 $a_{m_j}$ 大于 $L + \epsilon$。
+\end{proofidea}
+
+\subsection{上下极限的性质与运算}
+
+\begin{theorem}[上下极限的基本性质]
+设 $\{a_n\}$ 和 $\{b_n\}$ 为实数列，则：
+\begin{enumerate}
+    \item $\liminfn a_n \le \limsupn a_n$。
+    \item $\lim_{n\to\infty} a_n$ 存在（包括 $\pm\infty$）的\textbf{充要条件}是：$\liminfn a_n = \limsupn a_n$。
+    \item 若 $a_n \le b_n$ 对充分大的 $n$ 成立，则 $\liminfn a_n \le \liminfn b_n$ 且 $\limsupn a_n \le \limsupn b_n$。
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[上下极限的四则运算]
+\textbf{注意：上下极限的运算通常只能得到不等式，且必须避免 $\infty - \infty$ 的未定式！}
+\begin{enumerate}
+    \item \textbf{加法}：
+    \[
+    \liminfn a_n + \liminfn b_n \le \liminfn (a_n + b_n) \le \liminfn a_n + \limsupn b_n \le \limsupn (a_n + b_n) \le \limsupn a_n + \limsupn b_n
+    \]
+    （前提是不出现 $+\infty + (-\infty)$ 的情况）。
+    \item \textbf{特例}：如果 $\lim_{n\to\infty} a_n = A$ 存在（有限），则：
+    \[
+    \limsupn (a_n + b_n) = A + \limsupn b_n
+    \]
+    \[
+    \liminfn (a_n + b_n) = A + \liminfn b_n
+    \]
+    \item \textbf{乘法}（仅针对正数列）：若 $a_n \ge 0, b_n \ge 0$，则
+    \[
+    \limsupn (a_n b_n) \le (\limsupn a_n) (\limsupn b_n)
+    \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proofidea}
+\textbf{加法不等式证明思路（以 $\limsupn (a_n + b_n) \le \limsupn a_n + \limsupn b_n$ 为例）}：
+利用确界极限定义。
+对于任意 $k \ge n$，显然有 $a_k + b_k \le \sup_{j \ge n} a_j + \sup_{j \ge n} b_j$。
+因此，左边集合的上确界必然小于等于右边的常数：
+\[
+\sup_{k \ge n} (a_k + b_k) \le \sup_{j \ge n} a_j + \sup_{j \ge n} b_j
+\]
+两边同时令 $n \to \infty$ 取极限，即得证。
+\textbf{避坑指南}：为什么中间的不等式 $\liminfn (a_n + b_n) \le \liminfn a_n + \limsupn b_n$ 成立？
+可以通过构造 $a_n = (a_n + b_n) - b_n$，然后应用 $\limsup (x - y) \le \limsup x + \limsup (-y)$，并注意 $\limsup (-b_n) = - \liminf b_n$ 来推导。
+\end{proofidea}
+
+\begin{example}[上下极限的计算实战]
+求数列 $a_n = (-1)^n \frac{n}{n+1}$ 的上下极限。
+\textbf{解}：
+当 $n$ 为偶数时，$a_n = \frac{n}{n+1} \to 1$。
+当 $n$ 为奇数时，$a_n = -\frac{n}{n+1} \to -1$。
+该数列只有两个收敛子列，极限分别为 $1$ 和 $-1$。
+因此，$\limsupn a_n = \max(1, -1) = 1$，$\liminfn a_n = \min(1, -1) = -1$。
+因为上下极限不相等，所以原数列发散。
+\end{example}
+
+\begin{example}[结合三角函数的上下极限]
+求 $a_n = \sin\left(\frac{n\pi}{2}\right) + \frac{1}{n}$ 的上下极限。
+\textbf{解}：
+$\sin\left(\frac{n\pi}{2}\right)$ 的取值在 $n=1,2,3,4\cdots$ 时循环为 $1, 0, -1, 0$。
+加上 $\frac{1}{n} \to 0$ 后，数列的聚点依然是 $1, 0, -1$。
+因此，$\limsupn a_n = 1$，$\liminfn a_n = -1$。
+\end{example}
+
+\newpage
+\section{本章小结与课后自测}
+
+\subsection{核心概念思维导图}
+\begin{enumerate}
+    \item \textbf{级数}：无穷加法 $\to$ 转化为部分和数列的极限。
+    \item \textbf{柯西准则}：级数收敛 $\iff$ “尾巴”任意有限项之和趋于 0。
+    \item \textbf{必要条件}：收敛 $\implies$ 通项趋于 0（逆命题假，调和级数是反例）。
+    \item \textbf{上下极限}：描述不收敛数列的“最终边界”。
+    \item \textbf{上下极限计算}：找所有聚点，最大的是上极限，最小的是下极限；或用 $\sup$ 和 $\inf$ 的极限来算。
+\end{enumerate}
+
+\subsection{自测题（请遮住答案独立思考）}
+\begin{enumerate}
+    \item \textbf{判断题}：若 $\lim_{n\to\infty} a_n = 0$，则级数 $\sum a_n$ 必收敛。\\
+    \textit{答案：错。反例：调和级数 $\sum \frac{1}{n}$。}
+    \item \textbf{判断题}：若级数 $\sum a_n$ 发散，则必有 $\lim_{n\to\infty} a_n \neq 0$。\\
+    \textit{答案：错。这是必要条件的逆否命题搞反了。发散推不出通项不趋于0（如调和级数发散，但通项趋于0）。}
+    \item \textbf{计算题}：设 $a_n = \left(1 + \frac{1}{n}\right)^n \cdot (-1)^n$，求 $\limsupn a_n$ 和 $\liminfn a_n$。\\
+    \textit{答案：因为 $\left(1 + \frac{1}{n}\right)^n \to e$，所以子列极限为 $e$ 和 $-e$。上极限为 $e$，下极限为 $-e$。}
+    \item \textbf{证明题}：证明若 $\limsupn a_n = L < +\infty$，则对任意 $\epsilon > 0$，存在 $N$，当 $n > N$ 时，$a_n < L + \epsilon$。\\
+    \textit{提示：利用 $b_n = \supn a_k \to L$，当 $n$ 充分大时 $b_n < L + \epsilon$，而 $a_n \le b_n$。}
+\end{enumerate}
+
+\vspace{1cm}
+\begin{center}
+\textit{--- Lecture 5 End, Next: Lecture 6 (正项级数的收敛性) ---}
+\end{center}
+
+\end{document}

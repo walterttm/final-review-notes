@@ -1,0 +1,285 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+% 基础宏包
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+% 定理环境设置
+\newtheorem{definition}{定义}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}{引理}[section]
+\newtheorem{corollary}{推论}[section]
+\newtheorem{example}{例子}[section]
+\newtheorem{remark}{注记}[section]
+
+% 自定义颜色框环境
+\newtcolorbox{intuition}{
+    colback=blue!5!white,
+    colframe=blue!75!black,
+    fonttitle=\bfseries,
+    title=【通俗理解与概念由来】,
+    breakable
+}
+
+\newtcolorbox{proofidea}{
+    colback=green!5!white,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    title=【证明思路与细节剖析】,
+    breakable
+}
+
+\newtcolorbox{checklist}{
+    colback=red!5!white,
+    colframe=red!75!black,
+    fonttitle=\bfseries,
+    title=【写作与排版 Checklist】
+}
+
+\newtcolorbox{algobox}{
+    colback=gray!3!white,
+    colframe=gray!75!black,
+    fonttitle=\bfseries,
+    title=算法,
+    breakable
+}
+
+\newcommand{\algorithmname}[1]{\begin{center}\textbf{#1}\end{center}}
+
+\newtcolorbox{examfocus}{
+    colback=orange!5!white,
+    colframe=orange!80!black,
+    fonttitle=\bfseries,
+    title=【考试重点与避坑指南】,
+    breakable
+}
+
+% 数学符号简写
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\Y}{\mathcal{Y}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\Lc}{\mathcal{L}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\thetah}{\hat{\theta}}
+\newcommand{\xb}{\boldsymbol{x}}
+\newcommand{\wb}{\boldsymbol{w}}
+\newcommand{\yb}{\boldsymbol{y}}
+
+\title{\textbf{数据建模与分析 讲义：第九章}\\ \large 主成分分析 (PCA)}
+\author{基于李航《统计学习方法》第16章}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{checklist}
+\textbf{本章写作自检清单：}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{符号一致性}：样本矩阵 $\boldsymbol{X}$，协方差矩阵 $\boldsymbol{\Sigma}$，主成分方向 $\boldsymbol{w}$。
+    \item \textbf{大括号闭合}：严禁在自定义宏或 tcolorbox 参数中出现未匹配的 \texttt{\}}。
+    \item \textbf{枚举环境规范}：所有列表使用 \texttt{enumerate} 或 \texttt{itemize}。
+\end{enumerate}
+\end{checklist}
+
+\tableofcontents
+\newpage
+
+\section{PCA 的基本思想}
+
+\begin{intuition}
+\textbf{为什么需要 PCA？}
+想象你在一个房间里用三个摄像头拍一个人。三个摄像头的角度略有不同，所以每个摄像头记录的数据维度都是 3。但人的实际运动自由度只有 3（前后、左右、上下），三个摄像头其实记录了冗余信息。
+
+PCA 的任务就是：\textbf{找到数据"变化最大"的方向，把数据投影到这些方向上，用尽可能少的维度保留尽可能多的信息}。
+
+\textbf{信息量用什么衡量？}方差。变化大的方向包含的信息多，变化小的方向（方差接近 0）基本上是噪声，可以直接丢弃。
+\end{intuition}
+
+\section{总体 PCA}
+
+\begin{definition}[主成分]
+设 $\xb$ 是 $n$ 维随机向量，其协方差矩阵为 $\boldsymbol{\Sigma} = \E[(\xb - \E[\xb])(\xb - \E[\xb])^T]$。
+
+第 $k$ 个\textbf{主成分}是 $\xb$ 在所有 $k$ 维线性子空间上的最佳投影（使投影的方差最大，或使重构误差的期望最小）。
+
+更精确地说，第 $k$ 个主成分是 $\boldsymbol{w}^T \xb$，其中 $\boldsymbol{w}$ 是协方差矩阵 $\boldsymbol{\Sigma}$ 的第 $k$ 大特征值对应的单位特征向量。
+\end{definition}
+
+\begin{theorem}[PCA 的方差最大化视角]
+设 $\boldsymbol{\Sigma}$ 的特征值为 $\lambda_1 \geq \lambda_2 \geq \cdots \geq \lambda_n \geq 0$，对应的单位特征向量为 $\boldsymbol{w}_1, \boldsymbol{w}_2, \cdots, \boldsymbol{w}_n$。
+
+第 $k$ 个主成分方向 $\boldsymbol{w}_k$ 是以下优化问题的解：
+\[
+\max_{\boldsymbol{w}} \boldsymbol{w}^T \boldsymbol{\Sigma} \boldsymbol{w}, \quad \text{s.t. } \|\boldsymbol{w}\| = 1
+\]
+且依次要求 $\boldsymbol{w}_k \perp \boldsymbol{w}_1, \boldsymbol{w}_2, \cdots, \boldsymbol{w}_{k-1}$。
+
+最优解为 $\boldsymbol{w}_k$ 是 $\boldsymbol{\Sigma}$ 的第 $k$ 大特征值对应的特征向量。
+\end{theorem}
+
+\begin{proof}
+\textbf{证明}（以第一个主成分为例）：
+\begin{enumerate}
+    \item 构造拉格朗日函数：
+    \[
+    \mathcal{L}(\boldsymbol{w}) = \boldsymbol{w}^T \boldsymbol{\Sigma} \boldsymbol{w} - \lambda (\boldsymbol{w}^T \boldsymbol{w} - 1)
+    \]
+    \item 对 $\boldsymbol{w}$ 求导并令其为 0：
+    \[
+    \frac{\partial \mathcal{L}}{\partial \boldsymbol{w}} = 2\boldsymbol{\Sigma}\boldsymbol{w} - 2\lambda \boldsymbol{w} = \boldsymbol{0} \implies \boldsymbol{\Sigma}\boldsymbol{w} = \lambda \boldsymbol{w}
+    \]
+    \item 因此 $\boldsymbol{w}$ 必须是 $\boldsymbol{\Sigma}$ 的特征向量，$\lambda$ 是对应的特征值。
+    \item 此时目标函数 $\boldsymbol{w}^T \boldsymbol{\Sigma} \boldsymbol{w} = \lambda \boldsymbol{w}^T \boldsymbol{w} = \lambda$。
+    \item 为使 $\lambda$ 最大，取最大特征值对应的特征向量。$\square$
+\end{enumerate}
+\end{proof}
+
+\begin{theorem}[PCA 的最小重构误差视角]
+设将 $n$ 维数据投影到 $k$ 维子空间，重构误差的均方值为：
+\[
+J = \E[\|\xb - \hat{\xb}\|^2]
+\]
+其中 $\hat{\xb}$ 是 $\xb$ 在该 $k$ 维子空间上的投影。
+
+使 $J$ 最小的 $k$ 维子空间由 $\boldsymbol{\Sigma}$ 的前 $k$ 大特征值对应的特征向量张成。
+\end{theorem}
+
+\begin{proof}
+\textbf{证明思路}：
+\begin{enumerate}
+    \item 设 $\boldsymbol{\Sigma}$ 的特征分解为 $\boldsymbol{\Sigma} = \boldsymbol{W} \boldsymbol{\Lambda} \boldsymbol{W}^T$，其中 $\boldsymbol{W} = [\boldsymbol{w}_1, \cdots, \boldsymbol{w}_n]$。
+    \item 任一向量可展开为 $\xb = \sum_{i=1}^{n} c_i \boldsymbol{w}_i$，其中 $c_i = \boldsymbol{w}_i^T \xb$。
+    \item 投影到前 $k$ 个特征向量张成的子空间：
+    \[
+    \hat{\xb} = \sum_{i=1}^{k} c_i \boldsymbol{w}_i
+    \]
+    \item 重构误差：
+    \[
+    \E[\|\xb - \hat{\xb}\|^2] = \E\left[\left\|\sum_{i=k+1}^{n} c_i \boldsymbol{w}_i\right\|^2\right] = \sum_{i=k+1}^{n} \E[c_i^2] = \sum_{i=k+1}^{n} \lambda_i
+    \]
+    \item 要使误差最小，需要 $\sum_{i=k+1}^{n} \lambda_i$ 最小，即取前 $k$ 大特征值对应的方向。$\square$
+\end{enumerate}
+\end{proof}
+
+\begin{proofidea}
+\textbf{两种视角的等价性}：
+\begin{enumerate}
+    \item 方差最大化：保留变化最大的方向。
+    \item 重构误差最小化：丢弃变化最小的方向。
+    \item 两者等价，因为总方差 $\sum_{i=1}^{n} \lambda_i$ 是常数，最大化前 $k$ 个方向的方差等价于最小化丢弃方向的方差之和。
+\end{enumerate}
+\end{proofidea}
+
+\newpage
+\section{样本 PCA}
+
+\begin{definition}[样本协方差矩阵]
+设样本数据矩阵为 $\boldsymbol{X} \in \R^{n \times d}$（$n$ 个样本，$d$ 维特征），每行是一个样本 $\xb_i^T$。
+
+先将数据中心化：$\tilde{\xb}_i = \xb_i - \bar{\xb}$，其中 $\bar{\xb} = \frac{1}{n} \sum_{i=1}^{n} \xb_i$。
+
+样本协方差矩阵为：
+\[
+\boldsymbol{S} = \frac{1}{n} \tilde{\boldsymbol{X}}^T \tilde{\boldsymbol{X}} \in \R^{d \times d}
+\]
+\end{definition}
+
+\begin{algobox}
+\algorithmname{样本 PCA 算法}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{中心化}：计算均值 $\bar{\xb} = \frac{1}{n} \sum_{i=1}^{n} \xb_i$，中心化数据 $\tilde{\xb}_i = \xb_i - \bar{\xb}$。
+    \item \textbf{计算协方差矩阵}：$\displaystyle \boldsymbol{S} = \frac{1}{n} \tilde{\boldsymbol{X}}^T \tilde{\boldsymbol{X}}$。
+    \item \textbf{特征分解}：求 $\boldsymbol{S}$ 的特征值 $\lambda_1 \geq \lambda_2 \geq \cdots \geq \lambda_d \geq 0$ 和单位特征向量 $\boldsymbol{w}_1, \cdots, \boldsymbol{w}_d$。
+    \item \textbf{选择主成分个数} $k$：$\displaystyle \frac{\sum_{i=1}^{k} \lambda_i}{\sum_{i=1}^{d} \lambda_i} \geq \text{阈值}$（如 95\%）。
+    \item \textbf{投影}：$\boldsymbol{z}_i = \boldsymbol{W}_k^T \tilde{\xb}_i$，$\boldsymbol{W}_k = [\boldsymbol{w}_1, \cdots, \boldsymbol{w}_k]$。
+\end{enumerate}
+\end{algobox}
+
+\section{PCA 与 SVD 的关系}
+
+\begin{theorem}[PCA 的 SVD 算法]
+设中心化后的数据矩阵为 $\tilde{\boldsymbol{X}} \in \R^{n \times d}$，其 SVD 为：
+\[
+\tilde{\boldsymbol{X}} = \boldsymbol{U} \boldsymbol{\Sigma} \boldsymbol{V}^T
+\]
+其中 $\boldsymbol{U} \in \R^{n \times n}$，$\boldsymbol{\Sigma} \in \R^{n \times d}$，$\boldsymbol{V} \in \R^{d \times d}$。
+
+则样本协方差矩阵 $\boldsymbol{S} = \frac{1}{n} \tilde{\boldsymbol{X}}^T \tilde{\boldsymbol{X}}$ 的特征分解为：
+\[
+\boldsymbol{S} = \boldsymbol{V} \left(\frac{1}{n} \boldsymbol{\Sigma}^T \boldsymbol{\Sigma}\right) \boldsymbol{V}^T
+\]
+即：
+\begin{itemize}
+    \item 特征向量 $\boldsymbol{w}_i$ 是 $\boldsymbol{V}$ 的列向量。
+    \item 特征值 $\lambda_i = \frac{\sigma_i^2}{n}$，其中 $\sigma_i$ 是 $\tilde{\boldsymbol{X}}$ 的第 $i$ 个奇异值。
+\end{itemize}
+
+因此，\textbf{PCA 可以通过 SVD 高效计算，无需显式构造协方差矩阵}。
+\end{theorem}
+
+\begin{proofidea}
+\textbf{为什么 SVD 比特征分解更好？}
+\begin{enumerate}
+    \item 直接计算 $\boldsymbol{S} = \frac{1}{n} \tilde{\boldsymbol{X}}^T \tilde{\boldsymbol{X}}$ 会损失精度（两个矩阵相乘会放大数值误差）。
+    \item 当 $d \gg n$ 时（特征数远多于样本数），$\boldsymbol{S}$ 是 $d \times d$ 的大矩阵，特征分解复杂度 $O(d^3)$ 太高。而 SVD 的复杂度只依赖于 $\min(n, d)$。
+    \item SVD 数值稳定性更好。
+\end{enumerate}
+\end{proofidea}
+
+\begin{examfocus}
+\textbf{PCA 的考试要点}：
+\begin{itemize}
+    \item 必须先对数据做\textbf{中心化}（减去均值），否则第一个主成分可能就是均值方向。
+    \item 有时还需要做\textbf{标准化}（除以标准差），消除量纲影响。
+    \item 主成分个数 $k$ 的选择：累计方差贡献率 $\displaystyle \frac{\sum_{i=1}^{k} \lambda_i}{\sum_{i=1}^{d} \lambda_i} \geq 95\%$。
+    \item PCA 与 SVD 的关系是高频考点。
+    \item PCA 假设数据的主要变化方向是线性子空间，对非线性流形数据效果差（此时考虑核 PCA）。
+\end{itemize}
+\end{examfocus}
+
+\newpage
+\section{本章小结与课后自测}
+
+\subsection{核心公式速查表}
+\begin{enumerate}
+    \item \textbf{协方差矩阵}：$\displaystyle \boldsymbol{S} = \frac{1}{n} \tilde{\boldsymbol{X}}^T \tilde{\boldsymbol{X}}$
+    \item \textbf{主成分}：$\boldsymbol{z} = \boldsymbol{W}_k^T \tilde{\xb}$
+    \item \textbf{特征值-奇异值关系}：$\lambda_i = \sigma_i^2 / n$
+    \item \textbf{方差贡献率}：$\displaystyle \frac{\lambda_i}{\sum_{j=1}^{d} \lambda_j}$
+    \item \textbf{累计贡献率}：$\displaystyle \frac{\sum_{i=1}^{k} \lambda_i}{\sum_{j=1}^{d} \lambda_j}$
+\end{enumerate}
+
+\subsection{自测题}
+\begin{enumerate}
+    \item \textbf{推导题}：从方差最大化的角度推导 PCA 的第一个主成分方向。\\
+    \textit{答案：拉格朗日乘子法，$\boldsymbol{w}^T \boldsymbol{\Sigma} \boldsymbol{w}$ 在 $\|\boldsymbol{w}\|=1$ 约束下的极值，得到 $\boldsymbol{\Sigma}\boldsymbol{w} = \lambda\boldsymbol{w}$。}
+
+    \item \textbf{证明题}：证明 PCA 的方差最大化视角与最小重构误差视角等价。\\
+    \textit{答案：总方差 $\sum \lambda_i$ 为常数，最大化前 $k$ 个方向的方差等价于最小化剩余 $d-k$ 个方向的方差之和。}
+
+    \item \textbf{计算题}：给定 $3 \times 3$ 的样本协方差矩阵，求其 PCA 的前两个主成分。\\
+    \textit{答案：特征分解 $\to$ 取前两大的特征值对应的特征向量 $\to$ 投影。}
+
+    \item \textbf{简答题}：PCA 与 SVD 在计算上有何关系？为什么实践中常用 SVD 计算 PCA？\\
+    \textit{答案：$\boldsymbol{S} = \frac{1}{n}\boldsymbol{V}\boldsymbol{\Sigma}^2\boldsymbol{V}^T$，$\boldsymbol{V}$ 的列即 PCA 的特征向量。SVD 数值稳定性更好，避免了显式构造 $\boldsymbol{S}$ 的数值误差。}
+\end{enumerate}
+
+\vspace{1cm}
+\begin{center}
+\textit{--- Chapter 9 End, Next: Chapter 10 (MCMC) ---}
+\end{center}
+
+\end{document}

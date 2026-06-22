@@ -1,0 +1,365 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+% 基础宏包
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+% 定理环境设置
+\newtheorem{definition}{定义}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}{引理}[section]
+\newtheorem{corollary}{推论}[section]
+\newtheorem{example}{例子}[section]
+\newtheorem{remark}{注记}[section]
+
+% 自定义颜色框环境
+\newtcolorbox{intuition}{
+    colback=blue!5!white,
+    colframe=blue!75!black,
+    fonttitle=\bfseries,
+    title=【通俗理解与概念由来】,
+    breakable
+}
+
+\newtcolorbox{proofidea}{
+    colback=green!5!white,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    title=【证明思路与细节剖析】,
+    breakable
+}
+
+\newtcolorbox{checklist}{
+    colback=red!5!white,
+    colframe=red!75!black,
+    fonttitle=\bfseries,
+    title=【写作与排版 Checklist】
+}
+
+\newtcolorbox{examfocus}{
+    colback=orange!5!white,
+    colframe=orange!80!black,
+    fonttitle=\bfseries,
+    title=【考试重点与避坑指南】,
+    breakable
+}
+
+% 数学符号简写
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\Y}{\mathcal{Y}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\Lc}{\mathcal{L}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\thetah}{\hat{\theta}}
+\newcommand{\xb}{\boldsymbol{x}}
+\newcommand{\wb}{\boldsymbol{w}}
+\newcommand{\yb}{\boldsymbol{y}}
+
+\title{\textbf{数据建模与分析 讲义：第四章}\\ \large Logistic回归与最大熵模型}
+\author{基于李航《统计学习方法》第二版}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{checklist}
+\textbf{本章写作自检清单：}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{符号一致性}：sigmoid 函数 $\sigma(z) = \frac{1}{1+e^{-z}}$；对数似然损失。
+    \item \textbf{大括号闭合}：严禁在自定义宏或 tcolorbox 参数中出现未匹配的 \texttt{\}}。
+    \item \textbf{枚举环境规范}：所有列表使用 \texttt{enumerate} 或 \texttt{itemize}。
+\end{enumerate}
+\end{checklist}
+
+\tableofcontents
+\newpage
+
+\section{Logistic 回归}
+
+\begin{intuition}
+\textbf{为什么需要 Logistic 回归？}
+线性回归预测的是一个连续值（比如房价），但分类问题需要一个概率（比如这个邮件是垃圾邮件的概率）。直接把线性回归的输出扔进 0-1 标签显然不行 —— 房价可能是 500 万，不能直接说是或不说是。
+
+Logistic 回归的思路很巧妙：先用线性模型 $\wb \cdot \xb + b$ 打分，然后通过一个\textbf{sigmoid 函数}把这个打分"挤压"到 $(0, 1)$ 区间，解释为概率。sigmoid 函数是一条光滑的 S 形曲线，完美地把实数轴映射到了概率空间。
+\end{intuition}
+
+\subsection{Logistic 分布与 Sigmoid 函数}
+
+\begin{definition}[Logistic 分布]
+设 $X$ 是连续随机变量，$X$ 服从 Logistic 分布是指其累积分布函数（CDF）为：
+\[
+F(x) = P(X \leq x) = \frac{1}{1 + e^{-(x - \mu)/\gamma}}
+\]
+其中 $\mu$ 为位置参数，$\gamma > 0$ 为形状参数。
+
+当 $\mu = 0, \gamma = 1$ 时：
+\[
+F(x) = \frac{1}{1 + e^{-x}} \equiv \sigma(x)
+\]
+称为\textbf{Sigmoid 函数}。
+\end{definition}
+
+\begin{proofidea}
+\textbf{Sigmoid 函数的性质}：
+\begin{enumerate}
+    \item $\sigma(x) \in (0, 1)$，值域恰好是概率区间。
+    \item $\sigma(0) = \frac{1}{2}$，是对称中心。
+    \item $\sigma'(x) = \sigma(x)(1 - \sigma(x))$ —— 导数可以用函数值本身表示，这极大地简化了梯度计算。
+    \item $\sigma(-x) = 1 - \sigma(x)$，对称性。
+    \item 图像呈 S 形：$x \to +\infty$ 时 $\sigma(x) \to 1$，$x \to -\infty$ 时 $\sigma(x) \to 0$。
+\end{enumerate}
+\end{proofidea}
+
+\subsection{二项 Logistic 回归模型}
+
+\begin{definition}[二项 Logistic 回归模型]
+设输入 $\xb \in \R^n$，输出 $y \in \{0, 1\}$（或 $\{-1, +1\}$），二项 Logistic 回归模型为：
+\[
+P(y = 1 | \xb) = \frac{\exp(\wb \cdot \xb + b)}{1 + \exp(\wb \cdot \xb + b)} = \sigma(\wb \cdot \xb + b)
+\]
+\[
+P(y = 0 | \xb) = \frac{1}{1 + \exp(\wb \cdot \xb + b)} = 1 - \sigma(\wb \cdot \xb + b)
+\]
+合并为：
+\[
+P(y | \xb) = \left(\sigma(\wb \cdot \xb + b)\right)^y \left(1 - \sigma(\wb \cdot \xb + b)\right)^{1-y}
+\]
+\end{definition}
+
+\begin{proofidea}
+\textbf{为什么叫"回归"却在解决分类问题？}
+\begin{enumerate}
+    \item 考虑\textbf{对数几率}（Log-odds）：
+    \[
+    \ln \frac{P(y = 1 | \xb)}{1 - P(y = 1 | \xb)} = \wb \cdot \xb + b
+    \]
+    \item 左边是"事件发生的几率"取对数，右边是 $\xb$ 的线性函数。
+    \item Logistic 回归实质上是在建模\textbf{对数几率}与输入的线性关系，因此称为"线性分类器"。
+\end{enumerate}
+\end{proofidea}
+
+\subsection{模型参数估计 --- 极大似然估计}
+
+\begin{theorem}[Logistic 回归的参数估计]
+设训练数据集 $T = \{(\xb_1, y_1), (\xb_2, y_2), \cdots, (\xb_N, y_N)\}$，$y_i \in \{0, 1\}$。
+
+\textbf{似然函数}：
+\[
+L(\wb, b) = \prod_{i=1}^{N} P(y_i | \xb_i; \wb, b) = \prod_{i=1}^{N} \left(p(\xb_i)\right)^{y_i} \left(1 - p(\xb_i)\right)^{1 - y_i}
+\]
+其中 $p(\xb) = \sigma(\wb \cdot \xb + b)$。
+
+\textbf{对数似然函数}：
+\[
+\ell(\wb, b) = \log L(\wb, b) = \sum_{i=1}^{N} \left[y_i \log p(\xb_i) + (1 - y_i) \log(1 - p(\xb_i))\right]
+\]
+
+\textbf{参数估计}：
+\[
+(\hat{\wb}, \hat{b}) = \arg\max_{\wb, b} \ell(\wb, b)
+\]
+\end{theorem}
+
+\begin{proofidea}
+\textbf{梯度计算}：
+\begin{enumerate}
+    \item 先计算 $\displaystyle \frac{\partial \ell}{\partial \wb}$：
+    \[
+    \frac{\partial \ell}{\partial \wb} = \sum_{i=1}^{N} \left[y_i \cdot \frac{1}{p(\xb_i)} - (1-y_i) \cdot \frac{1}{1-p(\xb_i)}\right] \cdot \frac{\partial p(\xb_i)}{\partial \wb}
+    \]
+    \item 注意到 $\displaystyle \frac{\partial p(\xb)}{\partial \wb} = p(\xb)(1-p(\xb)) \cdot \xb$（由 $\sigma'(z) = \sigma(z)(1-\sigma(z))$ 和链式法则）。
+    \item 代入化简：
+    \[
+    \frac{\partial \ell}{\partial \wb} = \sum_{i=1}^{N} \left[y_i - p(\xb_i)\right] \xb_i
+    \]
+    \item 类似地：
+    \[
+    \frac{\partial \ell}{\partial b} = \sum_{i=1}^{N} \left[y_i - p(\xb_i)\right]
+    \]
+    \item 梯度上升法（或下降负对数似然）迭代更新：
+    \[
+    \wb \leftarrow \wb + \eta \sum_{i=1}^{N} (y_i - p(\xb_i)) \xb_i
+    \]
+\end{enumerate}
+\end{proofidea}
+
+\begin{examfocus}
+\textbf{Logistic 回归 vs 线性回归}：
+\begin{itemize}
+    \item 线性回归直接预测连续值 $y = \wb \cdot \xb + b$，用平方损失。
+    \item Logistic 回归预测概率 $P(y=1|\xb) = \sigma(\wb \cdot \xb + b)$，用对数损失（交叉熵）。
+    \item Logistic 回归的损失函数是\textbf{凸函数}，全局最优解可以通过梯度下降找到。
+    \item Logistic 回归是\textbf{对数几率回归}，不是对"几率"本身回归。
+\end{itemize}
+\end{examfocus}
+
+\newpage
+\section{最大熵模型}
+
+\begin{intuition}
+\textbf{最大熵原理是什么？}
+想象你要掷一枚骰子，但你只知道每个面的出现频率。在没有其他信息的情况下，最"公平"的假设是什么？答案是：假设每个面出现的概率相等 —— 这就是\textbf{最大熵}的思想。
+
+最大熵原理的核心：\textbf{在满足所有已知约束的前提下，选择熵最大的概率分布}。这等价于"在已知信息范围内，对其他事情不做任何假设"，是最保守、最 unbiased 的选择。
+
+这与 Logistic 回归有什么关系？\textbf{最大熵分类器等价于多项式 Logistic 回归}。
+\end{intuition}
+
+\begin{definition}[熵]
+设随机变量 $X$ 的概率分布为 $P(Y = y_k) = p_k$，$k = 1, 2, \cdots, K$，则 $X$ 的\textbf{熵}为：
+\[
+H(P) = -\sum_{k=1}^{K} p_k \log p_k
+\]
+熵越大，分布越均匀，不确定性越大。
+\end{definition}
+
+\begin{definition}[条件熵]
+设 $X, Y$ 为联合分布 $P(X, Y)$ 的定义在 $\X \times \Y$ 上的离散随机变量，则条件熵 $H(Y|X)$ 表示在已知 $X$ 的条件下 $Y$ 的不确定性：
+\[
+H(Y|X) = \sum_{i=1}^{n} p_i H(Y|X = x_i)
+\]
+其中 $p_i = P(X = x_i)$。
+\end{definition}
+
+\begin{definition}[最大熵模型]
+假设已知训练数据集 $T = \{(\xb_1, y_1), (\xb_2, y_2), \cdots, (\xb_N, y_N)\}$，其中 $\xb_i \in \X = \R^n$，$y_i \in \Y = \{1, 2, \cdots, K\}$。
+
+\textbf{约束条件}：已知特征期望与经验期望相等，即对每个特征函数 $f_j$：
+\[
+\E_P f_j = \E_{\hat{P}} f_j, \quad j = 1, 2, \cdots, n
+\]
+其中：
+\[
+\E_P f_j = \sum_{x, y} P(x, y) f_j(x, y), \quad \E_{\hat{P}} f_j = \frac{1}{N} \sum_{i=1}^{N} f_j(\xb_i, y_i)
+\]
+特征函数 $f_j(\xb, y)$ 为：
+\[
+f_j(\xb, y) = \left\{\begin{array}{ll}
+1, & \text{if } \xb = \xb_j \\
+0, & \text{otherwise}
+\end{array}\right.
+\]
+
+\textbf{最大熵模型}：在所有满足约束的概率分布 $P(Y|X)$ 中，选择\textbf{熵最大}的模型：
+\[
+\max_{P} H(P) = -\sum_{y} P(y) \log P(y)
+\]
+s.t. $\displaystyle \sum_{x, y} P(x, y) f_j(x, y) = \frac{1}{N} \sum_{i=1}^{N} f_j(\xb_i, y_i), \quad j = 1, \cdots, n$
+且 $\displaystyle \sum_y P(y|x) = 1$。
+\end{definition}
+
+\begin{theorem}[最大熵模型的形式]
+最大�模型的概率分布为指数族形式（Multi-Nominal Logistic Regression）：
+\[
+P_{\boldsymbol{w}_k}(y | \xb) = \frac{\exp\left(\sum_{k=1}^{n} \wb_{k} f_k(\xb, y)\right)}{\displaystyle \sum_{y' \in \Y} \exp\left(\sum_{k=1}^{n} \wb_{k} f_k(\xb, y')\right)}
+\]
+其中 $\wb_{k}$ 为权重参数。
+\end{theorem}
+
+\begin{proof}
+\textbf{证明思路}：用拉格朗日对偶法。
+
+\textbf{第一步：构造拉格朗日函数}
+\[
+L(P, \wb) = -H(P) + \wb_{0} \left(1 - \sum_y P(y|\xb)\right) + \sum_{k=1}^{n} \wb_{k} \left(\E_P f_k - \E_{\hat{P}} f_k\right)
+\]
+
+\textbf{第二步：对 $P$ 求偏导并令其为 0}
+\[
+\frac{\partial L}{\partial P(y|\xb)} = -(-1 - \log P(y|\xb)) - \wb_{0} + \sum_{k=1}^{n} \wb_{k} f_k(\xb, y) = 0
+\]
+\[
+\log P(y|\xb) = \wb_{0} - 1 + \sum_{k=1}^{n} \wb_{k} f_k(\xb, y)
+\]
+\[
+P(y|\xb) = \exp(\wb_{0} - 1) \cdot \exp\left(\sum_{k=1}^{n} \wb_{k} f_k(\xb, y)\right)
+\]
+
+\textbf{第三步：利用归一化条件确定 $\wb_{0}$}
+\[
+\sum_y P(y|\xb) = \exp(\wb_{0} - 1) \sum_y \exp\left(\sum_{k=1}^{n} \wb_{k} f_k(\xb, y)\right) = 1
+\]
+\[
+\exp(\wb_{0} - 1) = \frac{1}{\displaystyle \sum_y \exp\left(\sum_{k=1}^{n} \wb_{k} f_k(\xb, y)\right)}
+\]
+
+\textbf{第四步：代回得}
+\[
+P(y|\xb) = \frac{\exp\left(\sum_{k=1}^{n} \wb_{k} f_k(\xb, y)\right)}{\displaystyle \sum_{y' \in \Y} \exp\left(\sum_{k=1}^{n} \wb_{k} f_k(\xb, y')\right)}
+\]
+$\square$
+\end{proof}
+
+\subsection{最大熵模型的学习算法 --- IIS}
+
+\begin{definition}[改进量算法 (Improved Iterative Scaling, IIS)]
+IIS 是一种迭代算法，用于学习最大�模型的参数。
+
+\textbf{算法步骤}：
+\begin{enumerate}
+    \item \textbf{初始化}：参数 $\wb_{k} = 0$，$k = 1, 2, \cdots, n$。
+    \item \textbf{迭代}：对每次迭代，求解以下优化问题得到增量 $\delta_k$：
+    \[
+    \max_{\delta} \sum_{i=1}^{N} \sum_{k=1}^{n} \delta_k f_k(\xb_i, y_i) - \log \sum_y \exp\left(\sum_{k=1}^{n} \wb_{k} f_k(\xb, y) + \delta_k f_k(\xb, y)\right)
+    \]
+    \item \textbf{更新}：$\wb_{k} \leftarrow \wb_{k} + \delta_k$。
+    \item 重复 (2)-(3) 直到收敛。
+\end{enumerate}
+\end{definition}
+
+\begin{examfocus}
+\textbf{Logistic 回归与最大熵的关系}：
+\begin{itemize}
+    \item 二项 Logistic 回归 = 二元最大熵分类器。
+    \item 多项 Logistic 回归 = 多项最大熵分类器。
+    \item 三者（Logistic 回归、最大熵、Softmax 回归）在数学上等价，只是不同领域的称呼。
+    \item 共同特点：都是线性分类器，决策边界是线性的。
+\end{itemize}
+\end{examfocus}
+
+\newpage
+\section{本章小结与课后自测}
+
+\subsection{核心公式速查表}
+\begin{enumerate}
+    \item \textbf{Sigmoid 函数}：$\displaystyle \sigma(z) = \frac{1}{1 + e^{-z}}$
+    \item \textbf{对数几率}：$\displaystyle \ln \frac{p}{1-p} = \wb \cdot \xb + b$
+    \item \textbf{对数似然}：$\displaystyle \ell = \sum_{i=1}^{N} [y_i \log p(\xb_i) + (1-y_i) \log(1-p(\xb_i))]$
+    \item \textbf{梯度}：$\displaystyle \frac{\partial \ell}{\partial \wb} = \sum_{i=1}^{N} (y_i - p(\xb_i)) \xb_i$
+    \item \textbf{最大熵模型形式}：$\displaystyle P(y|\xb) = \frac{\exp(\sum_k \wb_{k} f_k(\xb, y))}{\sum_{y'} \exp(\sum_k \wb_{k} f_k(\xb, y'))}$
+\end{enumerate}
+
+\subsection{自测题}
+\begin{enumerate}
+    \item \textbf{证明题}：证明 Sigmoid 函数的导数满足 $\sigma'(z) = \sigma(z)(1 - \sigma(z))$。\\
+    \textit{答案：$\sigma(z) = (1+e^{-z})^{-1}$，$\sigma'(z) = -(1+e^{-z})^{-2} \cdot (-e^{-z}) = \frac{e^{-z}}{(1+e^{-z})^2} = \frac{1}{1+e^{-z}} \cdot \frac{e^{-z}}{1+e^{-z}} = \sigma(z)(1-\sigma(z))$。}
+
+    \item \textbf{推导题}：推导 Logistic 回归的梯度 $\frac{\partial \ell}{\partial \wb} = \sum_{i=1}^{N} (y_i - p(\xb_i)) \xb_i$。\\
+    \textit{答案：见上面 proofidea 四步推导。}
+
+    \item \textbf{简答题}：最大熵原理的核心思想是什么？最大熵模型与 Logistic 回归有什么关系？\\
+    \textit{答案：在满足已知约束的前提下选择熵最大的分布，不做额外假设。最大熵分类器等价于多项 Logistic 回归。}
+
+    \item \textbf{计算题}：对二分类问题，验证 $P(y=1|\xb) + P(y=0|\xb) = 1$。\\
+    \textit{答案：$\sigma(z) + (1-\sigma(z)) = 1$，显然成立。}
+\end{enumerate}
+
+\vspace{1cm}
+\begin{center}
+\textit{--- Chapter 4 End, Next: Chapter 5 (SVM与核方法) ---}
+\end{center}
+
+\end{document}

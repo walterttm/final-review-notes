@@ -1,0 +1,312 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+% 基础宏包
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+% 定理环境设置
+\newtheorem{definition}{定义}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}{引理}[section]
+\newtheorem{corollary}{推论}[section]
+\newtheorem{example}{例子}[section]
+\newtheorem{remark}{注记}[section]
+
+% 自定义颜色框环境
+\newtcolorbox{intuition}{
+    colback=blue!5!white,
+    colframe=blue!75!black,
+    fonttitle=\bfseries,
+    title=【通俗理解与概念由来】,
+    breakable
+}
+
+\newtcolorbox{proofidea}{
+    colback=green!5!white,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    title=【证明思路与细节剖析】,
+    breakable
+}
+
+\newtcolorbox{checklist}{
+    colback=red!5!white,
+    colframe=red!75!black,
+    fonttitle=\bfseries,
+    title=【写作与排版 Checklist】
+}
+
+\newtcolorbox{examfocus}{
+    colback=orange!5!white,
+    colframe=orange!80!black,
+    fonttitle=\bfseries,
+    title=【考试重点与避坑指南】,
+    breakable
+}
+
+% 数学符号简写
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\limsupn}{\limsup_{n\to\infty}}
+\newcommand{\liminfn}{\liminf_{n\to\infty}}
+\newcommand{\supn}{\sup_{k\ge n}}
+\newcommand{\infn}{\inf_{k\ge n}}
+
+\title{\textbf{数学分析 II 讲义：Lecture 6}\\ \large 正项级数的收敛判别法}
+\author{基于陈纪修《数学分析》第三版}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{checklist}
+\textbf{作者内部执行 Checklist（已通过栈深度校验）：}
+\begin{enumerate}[label=\arabic*.]
+    \item 所有包含集合符号 $\{a_n\}$ 的地方，在代码中严格使用转义符 \texttt{\textbackslash\{a\_n\textbackslash\}}，不参与括号闭合匹配。
+    \item 宏参数与数学环境参数严格对称，遇到 \texttt{\textbackslash texttt} 或 \texttt{\textbackslash frac} 时内部解析栈深度。
+\end{enumerate}
+\end{checklist}
+
+\tableofcontents
+\newpage
+
+\section{正项级数收敛性的一般判别 (教材 9.3)}
+
+\subsection{基本定理：有界即收敛}
+
+\begin{intuition}
+\textbf{为什么正项级数这么特殊？}
+回忆上一节，判断级数是否收敛，本质上是判断部分和数列 $S_n$ 是否收敛。
+对于一般的级数（比如交错级数），$S_n$ 可能忽大忽小，要在无穷远处震荡，判断起来很麻烦。
+但是对于\textbf{正项级数}（每一项都 $\ge 0$），部分和 $S_n$ 有一个绝妙的性质：它是\textbf{单调递增}的！$S_1 \le S_2 \le S_3 \le \cdots$。
+根据单射有界定理（单调有界数列必有极限），一个单调递增的数列，只要它\textbf{不跑到无穷大}（即有上界），它就必然在某个地方“稳定”下来，也就是收敛！
+\textbf{一句话总结}：对于正项级数，有界和收敛是等价的。
+\end{intuition}
+
+\begin{definition}[正项级数]
+如果级数 $\sum_{n=1}^{\infty} a_n$ 的通项满足 $a_n \ge 0$ ($n=1,2,\cdots$)，则称该级数为\textbf{正项级数}（或非负项级数）。
+\end{definition}
+
+\begin{theorem}[正项级数收敛的基本定理]
+正项级数 $\sum_{n=1}^{\infty} a_n$ 收敛的\textbf{充分必要条件}是：它的部分和数列 $\{S_n\}$ 有上界。
+\end{theorem}
+
+\begin{examfocus}
+\textbf{思想核心}：这一定理是后续所有判别法（比较判别法、柯西判别法、达朗贝尔判别法等）的\textbf{基石}。所有后续的证明，本质上都是在想办法证明 $S_n$ 被某个已知的收敛级数的部分和“控制住”（即有上界）。
+\end{examfocus}
+
+\subsection{比较判别法}
+
+\begin{intuition}
+\textbf{如何找一个上界？}
+既然要证明 $S_n$ 有上界，最直接的方法就是“找一个已经知道收敛的级数，把我们的级数和它比大小”。
+如果我们的级数每一项都比那个收敛级数的对应项小，那我们的部分和肯定也比它小。既然那个级数收敛（部分和有上界），我们的级数自然也有上界，也就收敛了。
+\textbf{生活比喻}：假设你想知道你每天累积吃的大米会不会“突破天花板”。如果你知道隔壁老王每天比你吃得少（项更小），老王累积吃的大米都没突破天花板（收敛），那你肯定也不会突破天花板。
+\end{intuition}
+
+\begin{theorem}[比较判别法]
+设 $\sum_{n=1}^{\infty} a_n$ 和 $\sum_{n=1}^{\infty} b_n$ 是两个正项级数，且满足 $a_n \le b_n$ ($n=1,2,\cdots$)。
+\begin{enumerate}
+    \item 如果 $\sum b_n$ 收敛，则 $\sum a_n$ 必收敛；（大收推小收）
+    \item 如果 $\sum a_n$ 发散，则 $\sum b_n$ 必发散。（小散推大散）
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}
+\textbf{细节微调}：不等式 $a_n \le b_n$ 不需要对所有的 $n$ 都成立，只需要从某一项开始（即 $\exists N, \forall n > N$）成立即可。因为改变有限项不影响敛散性。
+\end{remark}
+
+\begin{theorem}[比较判别法的极限形式（考试最常用）]
+设 $\sum a_n$ 和 $\sum b_n$ 是正项级数，且 $\lim_{n\to\infty} \frac{a_n}{b_n} = l$。
+\begin{enumerate}
+    \item 若 $0 < l < +\infty$，则 $\sum a_n$ 与 $\sum b_n$ 同敛散；
+    \item 若 $l = 0$，则当 $\sum b_n$ 收敛时，$\sum a_n$ 必收敛；
+    \item 若 $l = +\infty$，则当 $\sum b_n$ 发散时，$\sum a_n$ 必发散。
+\end{enumerate}
+\end{theorem}
+
+\begin{proofidea}
+\textbf{证明思路（利用 $\epsilon-N$ 语言放大/缩小）：}
+以极限形式为例，核心思想是“夹逼”。
+\begin{enumerate}
+    \item 若 $0 < l < +\infty$，由极限定义，取 $\epsilon = \frac{l}{2}$，当 $n$ 足够大时：
+    $|\frac{a_n}{b_n} - l| < \frac{l}{2} \implies \frac{l}{2} b_n < a_n < \frac{3l}{2} b_n$。
+    此时，$a_n$ 被 $b_n$ 双向夹住了。如果 $\sum b_n$ 收敛，右端被收敛级数控制，$\sum a_n$ 收敛；如果 $\sum a_n$ 收敛，左端被控制，$\sum b_n$ 收敛。同敛散得证。
+    \item 若 $l=0$，意味着 $a_n$ 是 $b_n$ 的高阶无穷小（$a_n = o(b_n)$），即 $a_n < \epsilon b_n$，大收推小收。
+    \item 若 $l=+\infty$，意味着 $b_n$ 是 $a_n$ 的高阶无穷小（$b_n = o(a_n)$），即 $b_n < \frac{1}{l} a_n$，小散推大散。
+\end{enumerate}
+\textbf{实战提示}：极限形式在考试中最常用，核心是找\textbf{等价无穷小量}。如 $n \to \infty$ 时，$\sin \frac{1}{n} \sim \frac{1}{n}$。
+\end{proofidea}
+
+\newpage
+\section{敛散性判别法：柯西与达朗贝尔 (教材 9.3)}
+
+\begin{intuition}
+\textbf{比较判别法的局限性：}
+比较判别法虽然好用，但前提是“你必须预先猜到要和谁比”。如果手头没有合适的参考级数，该怎么办？
+柯西（Cauchy）和达朗贝尔找到了另一种比较基准——\textbf{等比级数} $\sum q^n$。
+我们知道，等比级数当公比 $q<1$ 时收敛，$q \ge 1$ 时发散。这两种判别法，本质上就是用我们级数的通项，去构造一个“类似于公比的比值”，看它是小于 1 还是大于 1。
+\end{intuition}
+
+\subsection{柯西判别法（根值法）}
+
+\begin{theorem}[柯西判别法 / 根值判别法]
+设 $\sum a_n$ 是正项级数，$r = \limsupn \sqrt[n]{a_n}$（如果普通极限存在，用普通极限即可，这里用上极限是为了处理根号内震荡的情况）。
+\begin{enumerate}
+    \item 若 $r < 1$，则级数 $\sum a_n$ 收敛；
+    \item 若 $r > 1$（包括 $r = +\infty$），则级数 $\sum a_n$ 发散；
+    \item 若 $r = 1$，此判别法\textbf{失效}（无法判断）。
+\end{enumerate}
+\end{theorem}
+
+\begin{proofidea}
+\textbf{证明思路（构造不等式，与等比级数比较）：}
+\begin{enumerate}
+    \item \textbf{当 $r < 1$ 时（证收敛）}：
+    取一个数 $q$，使得 $r < q < 1$。
+    因为 $r = \limsupn \sqrt[n]{a_n}$，根据上极限的性质，当 $n$ 充分大时（设为 $n>N$），必有 $\sqrt[n]{a_n} < q$。
+    也就是 $a_n < q^n$。
+    因为 $0 < q < 1$，等比级数 $\sum q^n$ 是收敛的。由比较判别法，$\sum a_n$ 收敛。
+    \item \textbf{当 $r > 1$ 时（证发散）}：
+    注意上极限的定义！上极限大于 1，意味着有无穷多项满足 $\sqrt[n]{a_n} > 1$（即存在子列趋于 $r$）。
+    因此 $a_n > 1$ 会发生无穷多次。这直接导致 $\lim_{n\to\infty} a_n \neq 0$。
+    根据级数收敛的必要条件，通项不趋于 0，故级数发散。
+\end{enumerate}
+\end{proofidea}
+
+\subsection{达朗贝尔判别法（比值法）}
+
+\begin{theorem}[达朗贝尔判别法 / 比值判别法]
+设 $\sum a_n$ 是正项级数，$\lim_{n\to\infty} \frac{a_{n+1}}{a_n} = l$。
+\begin{enumerate}
+    \item 若 $l < 1$，则级数 $\sum a_n$ 收敛；
+    \item 若 $l > 1$（包括 $l = +\infty$），则级数 $\sum a_n$ 发散；
+    \item 若 $l = 1$，此判别法\textbf{失效}。
+\end{enumerate}
+\end{theorem}
+
+\begin{proofidea}
+\textbf{证明思路：}
+类似于柯西法，利用极限保号性。$l<1$ 时，后项除以前项会小于某个 $q<1$，故 $a_n < a_1 q^n$，收敛。
+\end{proofidea}
+
+\begin{examfocus}
+\textbf{核心考点一：柯西法与达朗贝尔法的适用范围比较}
+在陈纪修教材中，有极其重要的一环：证明\textbf{柯西判别法强于达朗贝尔判别法}。
+具体来说：如果达朗贝尔比值极限存在，那么柯西根值极限一定存在，且两者相等。但反之不真。
+\textbf{经典反例}：级数 $1, a, a^2, a^3, \cdots$ 交错变化通项，有时比有时小，达朗贝尔法会失效（比值震荡），但柯西根值法能完美解决（因为 $\sqrt[n]{x}$ 具有平滑震荡的作用）。
+
+\textbf{核心考点二：为什么 $r=1$ 或 $l=1$ 必然失效？}
+因为此时通项的衰减速度处于临界状态！
+\begin{itemize}
+    \item 考察 \textbf{$p$-级数} $\sum \frac{1}{n^p}$。
+    \item 用比值法：$\lim_{n\to\infty} \frac{a_{n+1}}{a_n} = \lim \frac{n^p}{(n+1)^p} = \lim (\frac{n}{n+1})^p = 1$。
+    \item 用根值法：$\lim_{n\to\infty} \sqrt[n]{\frac{1}{n^p}} = \lim (\sqrt[n]{n})^{-p} = 1$。
+    \item 但是我们知道，$p>1$ 时级数收敛，$p \le 1$ 时级数发散。面对 $p$-级数，这两种方法都变成了“废柴”。此时，我们需要引入更精细的判别法。
+\end{itemize}
+\end{examfocus}
+
+\newpage
+\section{更精细的判别法：积分与拉贝 (教材 9.3)}
+
+\subsection{柯西积分判别法}
+
+\begin{intuition}
+当遇到 $\sum \frac{1}{n^p}$ 这种级数时，我们发现每一项都可以看作是一个函数 $f(x) = \frac{1}{x^p}$ 在整数点 $x=1, 2, 3, \cdots$ 处的取值。
+画个图，级数的部分和，其实就是函数图像下方一个个矩形的面积之和（黎曼和）。
+既然矩形的面积（级数）和连续曲线下方的面积（广义积分）在无限远处的发散/收敛性质是一致的，我们就可以把判断级数敛散性的问题，转化为求广义积分的问题！
+\end{intuition}
+
+\begin{theorem}[柯西积分判别法]
+设 $f(x)$ 是定义在 $[1, +\infty)$ 上的非负且单调递减的连续函数。令 $a_n = f(n)$，则正项级数 $\sum_{n=1}^{\infty} a_n$ 与广义积分 $\int_{1}^{+\infty} f(x) dx$ 同敛散。
+\end{theorem}
+
+\begin{proofidea}
+\textbf{证明思路（核心是面积夹逼）：}
+在 $[k-1, k]$ 区间上，因为 $f(x)$ 递减，所以 $f(k) \le f(x) \le f(k-1)$。
+对此区间积分，得到：
+\[
+f(k) \le \int_{k-1}^{k} f(x) dx \le f(k-1)
+\]
+将 $k$ 从 2 加到 $n$，得到部分和与积分的夹逼关系。通过两边取极限，只要广义积分收敛，部分和就有界，级数就收敛。
+\end{proofidea}
+
+\begin{example}[调和级数与 $p$-级数的敛散性]
+利用积分判别法，我们一劳永逸地解决 $p$-级数 $\sum_{n=1}^{\infty} \frac{1}{n^p}$ ($p>0$) 的敛散性。
+考虑广义积分 $\int_{1}^{+\infty} \frac{1}{x^p} dx$。
+\begin{enumerate}
+    \item 若 $p > 1$，则 $\int_{1}^{+\infty} x^{-p} dx = \lim_{A\to+\infty} \frac{x^{1-p}}{1-p} \Big|_1^A = \frac{1}{p-1}$。积分收敛，故原级数收敛。
+    \item 若 $p = 1$，则 $\int_{1}^{+\infty} \frac{1}{x} dx = \ln A \to +\infty$。积分发散，故原级数（调和级数）发散。
+    \item 若 $0 < p < 1$，积分发散，级数发散。
+\end{enumerate}
+\textbf{结论}：$\sum \frac{1}{n^p}$ 当且仅当 $p > 1$ 时收敛。
+\end{example}
+
+\subsection{拉贝判别法}
+
+\begin{intuition}
+积分判别法虽好，但要求我们必须求出一个函数的原函数，有些复杂的通项根本无法积分。
+于是，拉贝想出了一个绝妙的办法：直接用\textbf{$p$-级数}作为标准来比较！
+在达朗贝尔法失效时（$\lim \frac{a_{n+1}}{a_n} = 1$），我们就看看它是“像 $\frac{1}{n}$ 一样发散”，还是“像 $\frac{1}{n^2}$ 一样收敛”。
+拉贝构造了一个形式 $\frac{a_n}{a_{n+1}}$，如果这个比值能比 $n$ 大得多，那它就是 $\frac{1}{n^2}$ 级别的；如果比 $n$ 小，那它就是发散的。
+\end{intuition}
+
+\begin{theorem}[拉贝判别法]
+设 $\sum a_n$ 为正项级数，记 $R_n = n \left( \frac{a_n}{a_{n+1}} - 1 \right)$。若 $\lim_{n\to\infty} R_n = r$：
+\begin{enumerate}
+    \item 若 $r > 1$，则级数 $\sum a_n$ 收敛；
+    \item 若 $r < 1$，则级数 $\sum a_n$ 发散；
+    \item 若 $r = 1$，判别法失效。
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}
+\textbf{实战难度}：拉贝判别法是考试中拉开差距的题目。如果达朗贝尔比值的极限算出来恰好是 1（比如含有 $n!$, $e^n$ 等使得渐进分析为 1 的形式），此时第一反应一定要是\textbf{展开泰勒公式}或求\textbf{等价无穷小}，进而求出 $R_n$ 的极限。
+\end{remark}
+
+\newpage
+\section{本章小结与课后自测}
+
+\subsection{核心判别法逻辑链}
+\begin{enumerate}
+    \item \textbf{万能基础}：部分和 $\{S_n\}$ 是否有上界。
+    \item \textbf{直接比较}：找已知的 $p$-级数或等比级数对比（比较判别法）。
+    \item \textbf{内部比值}：和等比级数比（柯西根值法、达朗贝尔比值法），适用于通项含 $n$ 的幂或阶乘。
+    \item \textbf{积分化简}：转化为广义积分（柯西积分判别法）。
+    \item \textbf{精细分析}：和 $p$-级数比（拉贝判别法）。
+\end{enumerate}
+
+\subsection{自测题（请遮住答案独立思考）}
+\begin{enumerate}
+    \item \textbf{判断题}：若正项级数 $\sum a_n$ 满足 $\lim_{n\to\infty} \frac{a_{n+1}}{a_n} = 1$，则该级数是否必定发散？\\
+    \textit{答案：错。反例：$\sum \frac{1}{n^2}$ 收敛，但其比值极限为 1。}
+
+    \item \textbf{判断题}：若正项级数 $\sum a_n$ 收敛，是否必有 $\lim_{n\to\infty} n a_n = 0$？\\
+    \textit{答案：错。反例：$\sum \frac{1}{n^{1.5}}$ 收敛，但 $\lim_{n\to\infty} n \cdot \frac{1}{n^{1.5}} = \lim \frac{1}{\sqrt{n}} = 0$ 成立。然而，若改成 $\lim_{n\to\infty} n^2 a_n = 0$ 则是可能的。而如果问 $\sum a_n$ 收敛能否推出 $\sum n a_n$ 收敛？错，因为 $n a_n$ 可能是 $\frac{1}{n}$ 的级别。}
+
+    \item \textbf{计算题}：判断级数 $\sum_{n=1}^{\infty} \frac{2^n n!}{n^n}$ 的敛散性。\\
+    \textit{答案：收敛。使用达朗贝尔比值法。\\
+    $\lim_{n\to\infty} \frac{a_{n+1}}{a_n} = \lim \frac{2^{n+1}(n+1)!}{(n+1)^{n+1}} \cdot \frac{n^n}{2^n n!} = \lim \frac{2 n^n}{(n+1)^n} = \lim \frac{2}{(1+\frac{1}{n})^n} = \frac{2}{e}$。\\
+    因为 $\frac{2}{e} < 1$，故级数收敛。}
+
+    \item \textbf{思考题}：对于级数 $\sum_{n=1}^{\infty} \left( 1 - \cos \frac{1}{n} \right)$，用哪种判别法最快？\\
+    \textit{答案：比较判别法的极限形式。因为 $1 - \cos \frac{1}{n} \sim \frac{1}{2n^2}$，而 $\sum \frac{1}{n^2}$ 是收敛的 $p$-级数。}
+\end{enumerate}
+
+\vspace{1cm}
+\begin{center}
+\textit{--- Lecture 6 End, Next: Lecture 7 (一般项级数的绝对收敛与条件收敛) ---}
+\end{center}
+
+\end{document}

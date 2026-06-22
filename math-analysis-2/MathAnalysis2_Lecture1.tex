@@ -1,0 +1,174 @@
+\documentclass[12pt, a4paper]{article}
+\usepackage{ctex}
+\usepackage{amsmath, amsthm, amssymb}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{enumitem}
+
+% 页面设置
+\geometry{left=2.5cm, right=2.5cm, top=2.5cm, bottom=2.5cm}
+
+% 定义定理环境
+\newtheorem{definition}{\large\bfseries 定义}[section]
+\newtheorem{theorem}{\large\bfseries 定理}[section]
+\newtheorem{lemma}{\large\bfseries 引理}[section]
+\newtheorem{corollary}{\large\bfseries 推论}[section]
+\newtheorem*{remark}{\large\bfseries 通俗解释与思路分析}
+
+% 自定义命令
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\dd}{\mathrm{d}}
+
+\begin{document}
+
+\title{\textbf{数学分析 II 备考指南\\(基于陈纪修《数学分析》第三版)}}
+\author{第 1 讲：定积分的概念和可积条件 (对应 7.1)}
+\date{春季第 1 周}
+\maketitle
+\tableofcontents
+\newpage
+
+\section{定积分的概念 (7.1)}
+
+\subsection*{\textcolor{blue}{第一部分：零基础通俗解释 (我是谁？我在哪？我要干什么？)}}
+
+在学微积分（上册）的时候，我们学了\textbf{导数}。导数解决的问题是：“已知路程求速度”（变化率）。
+那么，如果反过来呢？\textbf{“已知速度求路程”}，或者\textbf{“已知曲线的方程，求它围成的面积”}怎么办？
+
+\textbf{【阿基米德破壳记】}
+假设你是个农民，有一块不规则形状的玉米地，你想知道它的面积。你不能直接用“长 $\times$ 宽”。
+于是你灵机一动：在这块地上画满密密麻麻的小格子（切成无数个细长条）。当这些格子细到一定程度的时候，每一个小格子就近似于一个\textbf{矩形}。
+矩形的面积我们会算！把所有小矩形的面积加起来，不就近似等于总面积了吗？
+如果你把格子切得\textbf{无限细}（取极限），这个“近似值”就变成了“精确值”。
+
+这就是定积分的核心思想，用四个字概括就是：\textbf{分割、求和、取极限}。
+
+\subsection*{\textcolor{blue}{第二部分：严谨数学语言与思路分析}}
+
+\begin{remark}[定积分定义的推导思路]
+\textbf{为什么要这么定义？}\\
+我们要把刚才“切矩形”的过程用严格的数学语言写出来。陈纪修教材的定义有四个极其严密的步骤：
+\begin{enumerate}[label=(\arabic*)]
+    \item \textbf{分割}：在区间 $[a,b]$ 里随便插一堆点，把它切成 $n$ 段。
+    \item \textbf{取点}：在每一段里随便挑一个点，作为矩形的高。
+    \item \textbf{求和}：把这 $n$ 个矩形的面积加起来（这就是著名的黎曼和）。
+    \item \textbf{取极限}：让最宽的一段长度趋向于 0（记作 $\|\Delta x\| \to 0$），看看这个“和”会不会稳定趋近于一个固定的常数 $I$。
+\end{enumerate}
+\textbf{注意：} 这里要求“随便插点、随便取点”，只要极限存在，结果就必须是一样的。这就排除了那些“跳来跳去”的不乖的函数（比如狄利克雷函数）。
+\end{remark}
+
+\begin{definition}[黎曼积分 (Riemann Integral)]
+设函数 $f(x)$ 定义在区间 $[a,b]$ 上。在 $[a,b]$ 中任意插入若干个分点：
+$$a = x_0 < x_1 < x_2 < \dots < x_n = b$$
+将区间 $[a,b]$ 分成 $n$ 个小区间 $[x_{i-1}, x_i]$，其长度为 $\Delta x_i = x_i - x_{i-1}$。
+记 $\|\Delta x\| = \max_{1 \le i \le n} \{\Delta x_i\}$ 为分割的细度（模）。
+在每个小区间 $[x_{i-1}, x_i]$ 上任取一点 $\xi_i$，作乘积 $f(\xi_i)\Delta x_i$，并求和：
+$$S_n = \sum_{i=1}^{n} f(\xi_i)\Delta x_i$$
+如果无论区间如何分割，$\xi_i$ 如何选取，只要当 $\|\Delta x\| \to 0$ 时，和式 $S_n$ 都趋于确定的极限 $I$，即：
+$$\lim_{\|\Delta x\| \to 0} \sum_{i=1}^{n} f(\xi_i)\Delta x_i = I$$
+则称此极限 $I$ 为函数 $f(x)$ 在 $[a,b]$ 上的\textbf{定积分}（或黎曼积分），记作 $\int_a^b f(x) \dd x = I$。
+此时称 $f(x)$ 在 $[a,b]$ 上\textbf{黎曼可积}。
+\end{definition}
+
+\begin{remark}[定义严苛条件的剖析]
+\begin{itemize}
+    \item 为什么强调 $\lim_{\|\Delta x\| \to 0}$ 而不是 $\lim_{n \to \infty}$？\\
+    \textbf{思路：} $n \to \infty$ 只代表切了无数刀，但如果切刀的方式是“一刀切在左半边，一刀切在右半边”，中间有一大段永远切不到，这是不行的！只有要求最宽的一段（$\|\Delta x\|$）都趋于 0，才能保证每一个角落都被切透了。
+\end{itemize}
+\end{remark}
+
+\newpage
+
+\section{可积条件 (7.1)}
+
+\subsection*{\textcolor{blue}{第一部分：零基础通俗解释 (到底什么样的函数能算面积？)}}
+
+刚才我们定义了定积分，但是马上面临一个地狱级问题：\textbf{是不是所有函数都能求定积分？}
+显然不是！如果一个函数像疯狗一样上下乱跳（比如狄利克雷函数：有理数处等于1，无理数处等于0），你切出来的矩形，一会高一会矮，加起来永远不会稳定，这个和的极限根本不存在！
+
+那么，什么样的函数才“乖”，才能算积分呢？
+\begin{enumerate}
+    \item \textbf{连续函数}：一笔画成，不断开。（比如 $y=x^2$）——绝对可积！
+    \item \textbf{只有有限个间断点的函数}：虽然断了几次，但大体还是平稳的。——也绝对可积！
+    \item \textbf{单调函数}：一直往上走，或者一直往下走。——也可积！
+\end{enumerate}
+
+为了用严密的数学语言判断“乖不乖”，数学家发明了两个工具：\textbf{大和 (Darboux Upper Sum)} 和 \textbf{小和 (Darboux Lower Sum)}。
+
+\subsection*{\textcolor{blue}{第二部分：严谨数学语言与思路分析}}
+
+\begin{remark}[达布和思路分析]
+\textbf{思路转换：} 黎曼和中，我们在小区间里\textbf{随便}取点 $\xi_i$。因为随便取太麻烦了，数学家想：既然要算极限，不如我们找它的上下界！
+\begin{itemize}
+    \item 在第 $i$ 个小区间，如果函数有最大值 $M_i$ 和最小值 $m_i$。
+    \item 如果我全用最大值算，那算出来的矩形面积之和肯定\textbf{偏大}，这叫“大和” $\overline{S}$。
+    \item 如果我全用最小值算，算出来的肯定\textbf{偏小}，这叫“小和” $\underline{S}$。
+\end{itemize}
+显然，小和 $\le$ 真实的积分 $\le$ 大和。
+\textbf{核心结论：} 如果当切割无限细时，大和和小和能够\textbf{贴在一起（相等）}，那么这个函数就可积！
+\end{remark}
+
+\begin{definition}[达布大和与达布小和]
+设 $f(x)$ 在 $[a,b]$ 上有界。对于任意分割 $\Delta: a=x_0 < x_1 < \dots < x_n=b$。
+设 $M_i = \sup_{x \in [x_{i-1}, x_i]} f(x)$，$m_i = \inf_{x \in [x_{i-1}, x_i]} f(x)$。
+定义：
+\begin{itemize}
+    \item \textbf{达布大和} (Upper Sum): $\overline{S}(f, \Delta) = \sum_{i=1}^n M_i \Delta x_i$
+    \item \textbf{达布小和} (Lower Sum): $\underline{S}(f, \Delta) = \sum_{i=1}^n m_i \Delta x_i$
+\end{itemize}
+\end{definition}
+
+\begin{theorem}[Darboux 定理 -- 针对和的极限]
+对于任意的有界函数 $f(x)$：
+\begin{enumerate}
+    \item 当分割越来越细（$\|\Delta x\| \to 0$）时，达布大和的极限存在，称为\textbf{上积分} $\overline{\int_a^b} f(x) \dd x = \lim_{\|\Delta x\| \to 0} \overline{S}$。
+    \item 达布小和的极限存在，称为\textbf{下积分} $\underline{\int_a^b} f(x) \dd x = \lim_{\|\Delta x\| \to 0} \underline{S}$。
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}[大和小和性质证明的思路核心]
+我们在教材里会证明几个大和与小和的性质，比如：
+\begin{itemize}
+    \item \textbf{性质：} 对于任意两个不同的分割 $\Delta_1$ 和 $\Delta_2$，恒有：小和 $\le$ 大和（即 $\underline{S}(\Delta_1) \le \overline{S}(\Delta_2)$）。
+    \item \textbf{证明思路（合并法）：} 假设我们把 $\Delta_1$ 和 $\Delta_2$ 的所有分点合并起来，造一个超级细的新分割 $\Delta^* = \Delta_1 \cup \Delta_2$。
+    根据直觉，分割得越细，大和会变小（或者不变），小和会变大（或者不变）。因此：
+    $\underline{S}(\Delta_1) \le \underline{S}(\Delta^*) \le \overline{S}(\Delta^*) \le \overline{S}(\Delta_2)$
+    这一步“合并不是一般精妙！是所有证明可积性的核心套路！
+\end{itemize}
+\end{remark}
+
+\begin{theorem}[第一可积准则 (即上下积分相等准则)]
+函数 $f(x)$ 在 $[a,b]$ 上可积的\textbf{充分必要条件}是：它的上积分等于下积分。即：
+$$ \overline{\int_a^b} f(x) \dd x = \underline{\int_a^b} f(x) \dd x $$
+\end{theorem}
+
+\begin{theorem}[第二可积准则 (振幅准则 -- 做题最常用！)]
+函数 $f(x)$ 在 $[a,b]$ 上可积的\textbf{充分必要条件}是：对于任意给定的 $\varepsilon > 0$，存在一个分割 $\Delta$，使得：
+$$ \sum_{i=1}^n (M_i - m_i) \Delta x_i < \varepsilon $$
+其中 $(M_i - m_i)$ 称为函数在第 $i$ 个小区间上的\textbf{振幅} (Oscillation)，常记作 $\omega_i$。所以上式也常写为：
+$$ \sum_{i=1}^n \omega_i \Delta x_i < \varepsilon $$
+\end{theorem}
+
+\begin{remark}[第二准则的通俗与严谨解析]
+\textbf{通俗理解：} $M_i - m_i$ 是这段区间内最高点和最低点的差距，代表了函数在这个区间内“跳了多高”。如果函数可积，意味着当我们把区间切细时，所有这些“跳动的幅度”乘上区间长度后，加起来可以任意小（小于 $\varepsilon$）。
+\textbf{严谨证明思路（双向推导）：}
+\begin{itemize}
+    \item \textbf{必要性（可积 $\Rightarrow \sum \omega_i \Delta x_i < \varepsilon$）：}
+    如果函数可积，说明黎曼和的极限存在。那么无论怎么取 $\xi_i$，黎曼和 $S_n$ 都趋于同一个值 $I$。我们故意取两次极端的 $\xi_i$（一次取最大值点，一次取最小值点），它们做差，常数 $I$ 就被减掉了，只剩下 $\sum \omega_i \Delta x_i$。因为都可以任意小，所以得证。
+    \item \textbf{充分性（$\sum \omega_i \Delta x_i < \varepsilon \Rightarrow$ 可积）：}
+    说明大和小和的差（即 $\overline{S} - \underline{S} = \sum \omega_i \Delta x_i$）可以无限接近于 0，夹逼定理导致上下积分相等，从而满足第一准则。
+\end{itemize}
+\end{remark}
+
+\vspace{1cm}
+\hrule
+\vspace{0.5cm}
+\noindent\textbf{【本节课后作业预告与提示】(对应教材 7.1 节课后题)}\\
+针对你的作业 1, 2, 5, 8, 9：
+\begin{itemize}
+    \item \textbf{第1, 2题：} 考察利用定义求定积分（通常是等比数列求和、或者用平方和、立方和公式）。\textit{核心套路：} 均匀分割，取左端点或右端点。
+    \item \textbf{第5题：} 考察第二可积准则的应用。通常让你证明一个含有有限个间断点的函数可积。证明套路：把区间分成两块，一块是连续的（振幅很小），一块是包含间断点的小邻域（区间长度很小），然后让总和 $< \varepsilon$ 即可。
+    \item \textbf{第8, 9题：} 证明题，灵活运用 $\overline{S}$ 和 $\underline{S}$ 的分割合并性质。
+\end{itemize}
+
+\end{document}

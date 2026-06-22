@@ -1,0 +1,344 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+% 基础宏包
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+% 定理环境设置
+\newtheorem{definition}{定义}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}{引理}[section]
+\newtheorem{corollary}{推论}[section]
+\newtheorem{example}{例子}[section]
+\newtheorem{remark}{注记}[section]
+
+% 自定义颜色框环境
+\newtcolorbox{intuition}{
+    colback=blue!5!white,
+    colframe=blue!75!black,
+    fonttitle=\bfseries,
+    title=【通俗理解与概念由来】,
+    breakable
+}
+
+\newtcolorbox{proofidea}{
+    colback=green!5!white,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    title=【证明思路与细节剖析】,
+    breakable
+}
+
+\newtcolorbox{checklist}{
+    colback=red!5!white,
+    colframe=red!75!black,
+    fonttitle=\bfseries,
+    title=【写作与排版 Checklist】
+}
+
+\newtcolorbox{examfocus}{
+    colback=orange!5!white,
+    colframe=orange!80!black,
+    fonttitle=\bfseries,
+    title=【考试重点与避坑指南】,
+    breakable
+}
+
+% 数学符号简写
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+
+\title{\textbf{数学分析 II 讲义：Lecture 10}\\ \large 傅里叶级数与正交展开}
+\author{基于陈纪修《数学分析》第三版}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{checklist}
+\textbf{作者后续写作自检清单（严格执行）：}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{大括号转义与闭合}：严禁在文本命令中出现未转义的裸大括号。所有集合表示必须使用 \texttt{\textbackslash\{} 和 \texttt{\textbackslash\}}。
+    \item \textbf{枚举环境规范}：所有列表严格使用 \texttt{enumerate} 或 \texttt{itemize}，杜绝非标准环境。
+    \item \textbf{特殊字符转义}：正文中的百分号必须使用 \texttt{\textbackslash\%}，下划线使用 \texttt{\textbackslash\_}。
+    \item \textbf{公式配对}：所有 \texttt{\textbackslash left} 与 \texttt{\textbackslash right} 必须严格配对，不可跨行。
+\end{enumerate}
+\end{checklist}
+
+\tableofcontents
+\newpage
+
+\section{傅里叶级数的引入与正交函数系 (教材 11.1, 11.2)}
+
+\subsection{为什么要引入傅里叶级数？}
+
+\begin{intuition}
+\textbf{泰勒级数的“阿喀琉斯之踵”}
+在 Lecture 9 中，我们学习了用幂级数（多项式）来逼近函数（泰勒展开）。但这要求函数必须\textbf{无穷次可导}，极其“光滑”。
+然而，在物理和工程中，我们遇到的信号往往是方波、锯齿波，它们不仅不光滑，甚至\textbf{不连续}！对于这种函数，泰勒级数彻底失效。
+\textbf{傅里叶的伟大思想}：既然多项式不行，我们换一种“积木”——\textbf{三角函数（正弦和余弦）}。三角函数是描述周期振动的完美基元。傅里叶断言：\textbf{任何}周期函数（哪怕有间断点），都可以表示为无穷多个不同频率的正弦波和余弦波的叠加。这就是\textbf{傅里叶级数}，它彻底改变了现代信号处理和偏微分方程的面貌。
+\end{intuition}
+
+\subsection{三角函数系的正交性}
+
+\begin{intuition}
+\textbf{什么是“正交”？为什么它如此重要？}
+在三维空间中，我们把一个力分解到 $x, y, z$ 三个互相垂直（正交）的轴上，求分力非常简单，因为各轴互不干扰。
+在函数空间中，三角函数系 $\{1, \cos x, \sin x, \cos 2x, \sin 2x, \cdots\}$ 在区间 $[-\pi, \pi]$ 上就具有这种“互相垂直”的性质，即\textbf{正交性}。
+\textbf{数学表达}：两个函数 $f(x)$ 和 $g(x)$ 的“内积”定义为积分 $\int_{-\pi}^{\pi} f(x)g(x)dx$。如果内积为 0，就说它们正交。三角函数系中任意两个不同的函数，其内积都为 0。这使得我们可以像求投影一样，轻松求出傅里叶系数。
+\end{intuition}
+
+\begin{definition}[正交函数系]
+设 $\{\varphi_n(x)\}$ 是定义在 $[a, b]$ 上的函数列。若满足：
+\[
+\int_a^b \varphi_m(x) \varphi_n(x) \, dx =
+\begin{cases}
+0, & m \neq n \\
+c_n > 0, & m = n
+\end{cases}
+\]
+则称该函数系在 $[a, b]$ 上是\textbf{正交}的。若 $c_n = 1$，则称为\textbf{标准正交}的。
+\end{definition}
+
+\begin{theorem}[三角函数系的正交性]
+三角函数系 $\{1, \cos nx, \sin nx\}_{n=1}^{\infty}$ 在 $[-\pi, \pi]$ 上是正交的。具体表现为：
+\begin{enumerate}
+    \item \textbf{不同频率正交}：$\int_{-\pi}^{\pi} \cos mx \cos nx \, dx = 0 \ (m \neq n)$，$\int_{-\pi}^{\pi} \sin mx \sin nx \, dx = 0 \ (m \neq n)$，$\int_{-\pi}^{\pi} \sin mx \cos nx \, dx = 0$。
+    \item \textbf{自身内积}：$\int_{-\pi}^{\pi} 1^2 \, dx = 2\pi$，$\int_{-\pi}^{\pi} \cos^2 nx \, dx = \pi$，$\int_{-\pi}^{\pi} \sin^2 nx \, dx = \pi$。
+\end{enumerate}
+\end{theorem}
+
+\newpage
+\section{傅里叶系数与收敛定理 (教材 11.2, 11.3)}
+
+\subsection{傅里叶级数的定义}
+
+\begin{definition}[傅里叶级数与傅里叶系数]
+设 $f(x)$ 在 $[-\pi, \pi]$ 上可积（或绝对可积）。我们称级数
+\[
+\frac{a_0}{2} + \sum_{n=1}^{\infty} (a_n \cos nx + b_n \sin nx)
+\]
+为 $f(x)$ 的\textbf{傅里叶级数}，记作 $f(x) \sim \frac{a_0}{2} + \sum_{n=1}^{\infty} (a_n \cos nx + b_n \sin nx)$。
+其中系数由以下公式确定（称为\textbf{欧拉-傅里叶公式}）：
+\[
+a_n = \frac{1}{\pi} \int_{-\pi}^{\pi} f(x) \cos nx \, dx \quad (n = 0, 1, 2, \cdots)
+\]
+\[
+b_n = \frac{1}{\pi} \int_{-\pi}^{\pi} f(x) \sin nx \, dx \quad (n = 1, 2, 3, \cdots)
+\]
+\end{definition}
+
+\begin{proofidea}
+\textbf{系数公式是怎么推导出来的？（形式推导）}
+假设 $f(x)$ 已经成功展开为三角级数：$f(x) = \frac{a_0}{2} + \sum_{n=1}^{\infty} (a_n \cos nx + b_n \sin nx)$。
+为了求 $a_m$，我们在等式两边同乘 $\cos mx$，并在 $[-\pi, \pi]$ 上积分。
+利用三角函数系的正交性，右边所有包含 $\sin$ 的项、以及 $n \neq m$ 的 $\cos$ 项积分全为 0！
+只剩下 $n = m$ 的那一项：$\int_{-\pi}^{\pi} a_m \cos^2 mx \, dx = a_m \pi$。
+因此 $a_m = \frac{1}{\pi} \int_{-\pi}^{\pi} f(x) \cos mx \, dx$。求 $b_m$ 同理。
+\textbf{细节提醒}：这只是“形式推导”，因为我们假设了可以逐项积分。严格的定义是直接\textbf{规定}这些积分为傅里叶系数，至于级数是否收敛于 $f(x)$，需要后续的收敛定理来保证。
+\end{proofidea}
+
+\subsection{狄利克雷收敛定理}
+
+\begin{intuition}
+\textbf{傅里叶级数什么时候等于原函数？}
+这是傅里叶级数理论中最核心的问题。与泰勒级数要求“无穷次可导”不同，傅里叶级数的收敛条件非常宽容，只需要函数“分段单调且只有有限个跳跃”即可。这就是著名的\textbf{狄利克雷 (Dirichlet) 条件}。
+\end{intuition}
+
+\begin{theorem}[狄利克雷收敛定理]
+设 $f(x)$ 是周期为 $2\pi$ 的周期函数。若 $f(x)$ 在一个周期内满足\textbf{狄利克雷条件}：
+\begin{enumerate}
+    \item 连续，或只有\textbf{有限个第一类间断点}（即左右极限都存在）。
+    \item 至多有\textbf{有限个极值点}（即分段单调）。
+\end{enumerate}
+则 $f(x)$ 的傅里叶级数处处收敛，且其和 $S(x)$ 满足：
+\[
+S(x) =
+\begin{cases}
+f(x), & \text{当 } x \text{ 是 } f(x) \text{ 的连续点时} \\
+\frac{f(x^+) + f(x^-)}{2}, & \text{当 } x \text{ 是 } f(x) \text{ 的第一类间断点时}
+\end{cases}
+\]
+\end{theorem}
+
+\begin{examfocus}
+\textbf{考试必考易错点：端点处的收敛值}
+如果题目只给了 $f(x)$ 在 $[-\pi, \pi]$ 上的表达式，要求展开为傅里叶级数。
+在区间内部，按定理判断即可。但在\textbf{端点} $x = \pm \pi$ 处，傅里叶级数收敛于\textbf{周期延拓后}的左右极限平均值！
+即：$S(\pm \pi) = \frac{f(-\pi^+) + f(\pi^-)}{2}$。
+千万不要直接代入 $f(\pi)$，除非 $f(-\pi) = f(\pi)$（即函数本身在端点连续且周期延拓后也连续）。
+\end{examfocus}
+
+\begin{remark}[黎曼-勒贝格引理 (Riemann-Lebesgue Lemma)]
+若 $f(x)$ 在 $[a, b]$ 上绝对可积，则：
+\[
+\lim_{n \to \infty} \int_a^b f(x) \cos nx \, dx = 0, \quad \lim_{n \to \infty} \int_a^b f(x) \sin nx \, dx = 0
+\]
+\textbf{推论}：傅里叶系数 $a_n \to 0, b_n \to 0$。
+\textbf{直观理解}：当频率 $n$ 极高时，三角函数震荡极快，正负面积几乎完全抵消，导致积分趋于 0。这是证明狄利克雷定理的核心工具。
+\end{remark}
+
+\newpage
+\section{傅里叶级数的分析性质与能量守恒 (教材 11.4, 11.5)}
+
+\subsection{逐项积分与逐项求导}
+
+\begin{theorem}[傅里叶级数的逐项积分]
+设 $f(x)$ 在 $[-\pi, \pi]$ 上可积，其傅里叶级数为 $\frac{a_0}{2} + \sum (a_n \cos nx + b_n \sin nx)$。
+则对任意 $x \in [-\pi, \pi]$，可以\textbf{逐项积分}：
+\[
+\int_0^x f(t) \, dt = \frac{a_0}{2} x + \sum_{n=1}^{\infty} \int_0^x (a_n \cos nt + b_n \sin nt) \, dt
+\]
+\textbf{注}：这里\textbf{不需要}傅里叶级数本身一致收敛，甚至不需要它收敛！只要 $f(x)$ 可积，逐项积分后的级数必定一致收敛于左边的积分函数。这是傅里叶级数极其优美的性质。
+\end{theorem}
+
+\begin{theorem}[傅里叶级数的逐项求导]
+设 $f(x)$ 是周期为 $2\pi$ 的\textbf{连续}函数，且除有限个点外处处可导，$f'(x)$ 绝对可积。
+若 $f(-\pi) = f(\pi)$，则 $f'(x)$ 的傅里叶级数可以由 $f(x)$ 的傅里叶级数\textbf{逐项求导}得到：
+\[
+f'(x) \sim \sum_{n=1}^{\infty} (-n a_n \sin nx + n b_n \cos nx)
+\]
+\end{theorem}
+
+\subsection{贝塞尔不等式与帕塞瓦尔等式}
+
+\begin{intuition}
+\textbf{能量守恒定律的数学表达}
+在物理中，一个复杂振动的总能量，等于它各个简谐振动分量的能量之和。
+在数学中，函数的“能量”定义为 $\int_{-\pi}^{\pi} f^2(x) dx$。傅里叶级数的系数平方和，就代表了各频率分量的能量。帕塞瓦尔等式告诉我们：\textbf{总能量 = 各分量能量之和}。
+\end{intuition}
+
+\begin{theorem}[贝塞尔不等式 (Bessel's Inequality)]
+设 $f(x)$ 在 $[-\pi, \pi]$ 上平方可积（即 $\int_{-\pi}^{\pi} f^2(x) dx$ 存在），则其傅里叶系数满足：
+\[
+\frac{a_0^2}{2} + \sum_{n=1}^{\infty} (a_n^2 + b_n^2) \le \frac{1}{\pi} \int_{-\pi}^{\pi} f^2(x) \, dx
+\]
+\end{theorem}
+
+\begin{proofidea}
+\textbf{证明思路（利用平方非负性）}：
+考察函数与傅里叶级数部分和 $S_n(x)$ 差值的平方积分：
+\[
+\int_{-\pi}^{\pi} [f(x) - S_n(x)]^2 \, dx \ge 0
+\]
+将平方展开，利用三角函数系的正交性化简，即可得到：
+\[
+\int_{-\pi}^{\pi} f^2(x) dx - \pi \left[ \frac{a_0^2}{2} + \sum_{k=1}^n (a_k^2 + b_k^2) \right] \ge 0
+\]
+移项并令 $n \to \infty$，即得贝塞尔不等式。
+\end{proofidea}
+
+\begin{theorem}[帕塞瓦尔等式 (Parseval's Identity / 封闭性方程)]
+若 $f(x)$ 满足狄利克雷条件（或更一般的黎曼可积条件），则贝塞尔不等式取等号：
+\[
+\frac{1}{\pi} \int_{-\pi}^{\pi} f^2(x) \, dx = \frac{a_0^2}{2} + \sum_{n=1}^{\infty} (a_n^2 + b_n^2)
+\]
+\end{theorem}
+
+\begin{examfocus}
+\textbf{考研神级技巧：利用帕塞瓦尔等式求数项级数的和}
+当题目要求计算诸如 $\sum_{n=1}^{\infty} \frac{1}{n^2}$、$\sum_{n=1}^{\infty} \frac{1}{n^4}$ 等特殊级数的和时，\textbf{不要硬算}！
+\textbf{标准套路}：
+\begin{enumerate}
+    \item 找一个简单的函数（如 $f(x) = x$ 或 $f(x) = x^2$），在 $[-\pi, \pi]$ 上展开为傅里叶级数。
+    \item 算出它的傅里叶系数 $a_n, b_n$（通常包含 $\frac{1}{n}$ 或 $\frac{1}{n^2}$）。
+    \item 列出帕塞瓦尔等式，左边算定积分，右边代入系数。
+    \item 稍加化简，直接得出数项级数的和！
+\end{enumerate}
+\textbf{经典结论}：利用 $f(x)=x$ 可得 $\sum \frac{1}{n^2} = \frac{\pi^2}{6}$；利用 $f(x)=x^2$ 可得 $\sum \frac{1}{n^4} = \frac{\pi^4}{90}$。
+\end{examfocus}
+
+\newpage
+\section{任意区间与正弦/余弦级数 (教材 11.6)}
+
+\subsection{奇偶延拓与半区间展开}
+
+\begin{intuition}
+\textbf{只给了一半区间的函数怎么办？}
+实际应用中，函数往往只定义在 $[0, \pi]$ 上（比如半周期的信号）。为了使用傅里叶级数，我们需要把它“延拓”到 $[-\pi, \pi]$ 上。
+\begin{itemize}
+    \item \textbf{奇延拓}：把函数变成奇函数。这样展开出来的傅里叶级数只含有 $\sin$ 项（\textbf{正弦级数}）。
+    \item \textbf{偶延拓}：把函数变成偶函数。这样展开出来的傅里叶级数只含有 $\cos$ 项（\textbf{余弦级数}）。
+\end{itemize}
+这完全取决于物理背景的需要（比如弦振动的固定端点对应正弦级数，自由端点对应余弦级数）。
+\end{intuition}
+
+\begin{theorem}[正弦级数与余弦级数展开]
+设 $f(x)$ 定义在 $[0, \pi]$ 上且满足狄利克雷条件。
+\begin{enumerate}
+    \item \textbf{展开为正弦级数（奇延拓）}：
+    \[
+    f(x) \sim \sum_{n=1}^{\infty} b_n \sin nx, \quad \text{其中 } b_n = \frac{2}{\pi} \int_0^{\pi} f(x) \sin nx \, dx
+    \]
+    \item \textbf{展开为余弦级数（偶延拓）}：
+    \[
+    f(x) \sim \frac{a_0}{2} + \sum_{n=1}^{\infty} a_n \cos nx, \quad \text{其中 } a_n = \frac{2}{\pi} \int_0^{\pi} f(x) \cos nx \, dx
+    \]
+\end{enumerate}
+\end{theorem}
+
+\begin{examfocus}
+\textbf{端点收敛值的“秒杀”技巧}
+\begin{itemize}
+    \item \textbf{正弦级数（奇延拓）}：因为奇函数在 $x=0$ 和 $x=\pi$ 处延拓后必然有 $F(0)=0, F(\pi)=0$。所以在端点处，正弦级数\textbf{必定收敛于 0}（无论原函数 $f(0)$ 和 $f(\pi)$ 是多少）。
+    \item \textbf{余弦级数（偶延拓）}：偶延拓在 $x=0$ 处连续，收敛于 $f(0)$；在 $x=\pi$ 处也连续，收敛于 $f(\pi)$。
+\end{itemize}
+\end{examfocus}
+
+\subsection{周期为 $2l$ 的傅里叶级数}
+
+\begin{theorem}[一般周期的傅里叶展开]
+若 $f(x)$ 是周期为 $2l$ 的函数，在 $[-l, l]$ 上满足狄利克雷条件，则其傅里叶级数为：
+\[
+\frac{a_0}{2} + \sum_{n=1}^{\infty} \left( a_n \cos \frac{n\pi x}{l} + b_n \sin \frac{n\pi x}{l} \right)
+\]
+其中系数为：
+\[
+a_n = \frac{1}{l} \int_{-l}^{l} f(x) \cos \frac{n\pi x}{l} \, dx, \quad b_n = \frac{1}{l} \int_{-l}^{l} f(x) \sin \frac{n\pi x}{l} \, dx
+\]
+\textbf{记忆法}：只需在标准公式中作变量代换 $t = \frac{\pi x}{l}$，将区间 $[-l, l]$ 映射到 $[-\pi, \pi]$ 即可。
+\end{theorem}
+
+\newpage
+\section{本章小结与课后自测}
+
+\subsection{核心概念思维导图}
+\begin{enumerate}
+    \item \textbf{核心思想}：用三角函数系（正交基）逼近周期函数，通过内积（积分）求投影（系数）。
+    \item \textbf{收敛定理}：狄利克雷条件（分段单调、有限个第一类间断点）。连续点收敛于 $f(x)$，间断点收敛于左右极限平均值。
+    \item \textbf{分析性质}：逐项积分无条件成立；逐项求导要求函数连续且导数可积；帕塞瓦尔等式（能量守恒）。
+    \item \textbf{半区间展开}：奇延拓 $\to$ 正弦级数（端点必为0）；偶延拓 $\to$ 余弦级数。
+\end{enumerate}
+
+\subsection{自测题（请遮住答案独立思考）}
+\begin{enumerate}
+    \item \textbf{计算题}：将 $f(x) = x$ 在 $[-\pi, \pi]$ 上展开为傅里叶级数，并求 $\sum_{n=1}^{\infty} \frac{(-1)^{n-1}}{n}$ 的值。\\
+    \textit{答案：$f(x)$ 是奇函数，$a_n = 0$。$b_n = \frac{2}{\pi} \int_0^{\pi} x \sin nx dx = \frac{2}{n}(-1)^{n-1}$。展开式为 $2 \sum \frac{(-1)^{n-1}}{n} \sin nx$。令 $x = \frac{\pi}{2}$，得 $f(\frac{\pi}{2}) = \frac{\pi}{2} = 2 \sum \frac{(-1)^{n-1}}{n} \sin \frac{n\pi}{2}$，可求出相关级数和（注意此处直接令 $x=\pi/2$ 求的是交错级数，若求 $\sum \frac{(-1)^{n-1}}{n}$ 应利用 $\ln(1+x)$ 或阿贝尔定理，此处傅里叶级数在 $x \to \pi^-$ 时收敛于 $\pi/2$，亦可推导）。}
+
+    \item \textbf{计算题}：将 $f(x) = x^2$ 在 $[0, \pi]$ 上展开为余弦级数，并利用帕塞瓦尔等式求 $\sum_{n=1}^{\infty} \frac{1}{n^4}$。\\
+    \textit{答案：偶延拓。$a_0 = \frac{2\pi^2}{3}$，$a_n = \frac{4(-1)^n}{n^2}$。余弦级数为 $\frac{\pi^2}{3} + \sum \frac{4(-1)^n}{n^2} \cos nx$。代入帕塞瓦尔等式：$\frac{1}{\pi} \int_0^{\pi} x^4 dx = \frac{\pi^4}{5}$，右边为 $\frac{1}{2}(\frac{2\pi^2}{3})^2 + \sum \frac{16}{n^4}$。解方程即得 $\sum \frac{1}{n^4} = \frac{\pi^4}{90}$。}
+
+    \item \textbf{判断题}：若 $f(x)$ 在 $[-\pi, \pi]$ 上连续，则其傅里叶级数在 $[-\pi, \pi]$ 上必定一致收敛于 $f(x)$。\\
+    \textit{答案：错。还需要满足 $f(-\pi) = f(\pi)$（保证周期延拓后连续），且通常要求分段光滑（导数平方可积）才能保证一致收敛。存在连续但傅里叶级数发散的极端反例（虽然超纲，但说明“仅连续”不够）。}
+
+    \item \textbf{概念题}：为什么傅里叶级数在间断点处收敛于 $\frac{f(x^+) + f(x^-)}{2}$，而不是 $f(x)$？\\
+    \textit{答案：因为傅里叶级数是由全局积分定义的，它反映的是函数在局部的“平均”行为。在跳跃间断点处，级数无法“决定”偏向哪一边，只能取左右极限的算术平均值，这也是吉布斯现象（Gibbs phenomenon）的根源。}
+\end{enumerate}
+
+\vspace{1cm}
+\begin{center}
+\textit{--- Lecture 10 End, Next: Lecture 11 (多元函数微分学：极限、连续与偏导数) ---}
+\end{center}
+
+\end{document}

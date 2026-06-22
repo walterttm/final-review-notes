@@ -1,0 +1,339 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+% 基础宏包
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+% 定理环境设置
+\newtheorem{definition}{定义}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}{引理}[section]
+\newtheorem{corollary}{推论}[section]
+\newtheorem{example}{例子}[section]
+\newtheorem{remark}{注记}[section]
+
+% 自定义颜色框环境
+\newtcolorbox{intuition}{
+    colback=blue!5!white,
+    colframe=blue!75!black,
+    fonttitle=\bfseries,
+    title=【通俗理解与概念由来】,
+    breakable
+}
+
+\newtcolorbox{proofidea}{
+    colback=green!5!white,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    title=【证明思路与细节剖析】,
+    breakable
+}
+
+\newtcolorbox{checklist}{
+    colback=red!5!white,
+    colframe=red!75!black,
+    fonttitle=\bfseries,
+    title=【写作与排版 Checklist】
+}
+
+\newtcolorbox{examfocus}{
+    colback=orange!5!white,
+    colframe=orange!80!black,
+    fonttitle=\bfseries,
+    title=【考试重点与避坑指南】,
+    breakable
+}
+
+% 数学符号简写
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\limsupn}{\limsup_{n\to\infty}}
+\newcommand{\liminfn}{\liminf_{n\to\infty}}
+\newcommand{\supn}{\sup_{k\ge n}}
+\newcommand{\infn}{\inf_{k\ge n}}
+
+\title{\textbf{数学分析 II 讲义：Lecture 7}\\ \large 一般项级数：绝对收敛、条件收敛与阿贝尔/狄利克雷判别法}
+\author{基于陈纪修《数学分析》第三版}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{checklist}
+\textbf{作者后续写作自检清单（严格执行）：}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{大括号转义与闭合}：严禁在文本命令中出现未转义的裸大括号。所有集合表示必须使用 \texttt{\textbackslash\{} 和 \texttt{\textbackslash\}}。
+    \item \textbf{枚举环境规范}：所有列表严格使用 \texttt{enumerate} 或 \texttt{itemize}，杜绝非标准环境。
+    \item \textbf{特殊字符转义}：正文中的百分号必须使用 \texttt{\textbackslash\%}，下划线使用 \texttt{\textbackslash\_}。
+    \item \textbf{公式配对}：所有 \texttt{\textbackslash left} 与 \texttt{\textbackslash right} 必须严格配对，不可跨行。
+\end{enumerate}
+\end{checklist}
+
+\tableofcontents
+\newpage
+
+\section{交错级数与莱布尼茨判别法 (教材 9.4.1)}
+
+\subsection{交错级数的直观与莱布尼茨定理}
+
+\begin{intuition}
+\textbf{正负交替的级数为什么会收敛？}
+考虑一个级数，它的项正负交替，比如 $1 - \frac{1}{2} + \frac{1}{3} - \frac{1}{4} + \cdots$。
+\textbf{通俗理解}：想象一个钟摆，或者一个在数轴上左右跳跃的人。
+第一步向右跳 1 个单位，第二步向左跳 $\frac{1}{2}$ 个单位，第三步向右跳 $\frac{1}{3}$ 个单位\dots
+如果这个人每次跳跃的\textbf{距离越来越短}（单调递减），并且\textbf{最终跳跃距离趋于 0}，那么他最终一定会被“困”在数轴上的某个确定位置附近，也就是级数收敛。
+这就是著名的\textbf{莱布尼茨判别法}的核心思想。
+\end{intuition}
+
+\begin{definition}[交错级数]
+若级数的各项正负交替，即形如：
+\[
+\sum_{n=1}^{\infty} (-1)^{n-1} u_n = u_1 - u_2 + u_3 - u_4 + \cdots \quad (u_n > 0)
+\]
+或 $\sum_{n=1}^{\infty} (-1)^n u_n$，则称该级数为\textbf{交错级数}。
+\end{definition}
+
+\begin{theorem}[莱布尼茨判别法 (Leibniz Test)]
+对于交错级数 $\sum_{n=1}^{\infty} (-1)^{n-1} u_n$（其中 $u_n > 0$），若满足：
+\begin{enumerate}
+    \item \textbf{单调性}：$u_n \ge u_{n+1}$ 对所有 $n$ 成立（或至少对充分大的 $n$ 成立）。
+    \item \textbf{极限为零}：$\lim_{n\to\infty} u_n = 0$。
+\end{enumerate}
+则该交错级数\textbf{收敛}。
+此外，其部分和 $S_n$ 与级数和 $S$ 之间的误差（余项 $R_n$）满足：$|R_n| = |S - S_n| \le u_{n+1}$。
+\end{theorem}
+
+\begin{proofidea}
+\textbf{证明思路（利用奇偶子列的单调有界性）}：
+考察部分和数列 $\{S_n\}$ 的奇数项子列 $\{S_{2k-1}\}$ 和偶数项子列 $\{S_{2k}\}$。
+\begin{enumerate}
+    \item \textbf{偶数项子列}：$S_{2k} = (u_1 - u_2) + (u_3 - u_4) + \cdots + (u_{2k-1} - u_{2k})$。因为 $u_n$ 单调递减，每个括号都 $\ge 0$，所以 $S_{2k}$ 是\textbf{单调递增}的。
+    同时，$S_{2k} = u_1 - (u_2 - u_3) - \cdots - (u_{2k-2} - u_{2k-1}) - u_{2k} \le u_1$。
+    因此 $\{S_{2k}\}$ 单调递增且有上界，必收敛于某极限 $S$。
+    \item \textbf{奇数项子列}：$S_{2k-1} = S_{2k} + u_{2k}$。因为 $S_{2k} \to S$ 且 $u_{2k} \to 0$，所以 $S_{2k-1} \to S$。
+    \item \textbf{结论}：奇偶子列都收敛于同一个极限 $S$，故原部分和数列 $\{S_n\}$ 收敛于 $S$。
+\end{enumerate}
+\textbf{细节剖析（余项估计）}：
+余项 $R_n = \pm (u_{n+1} - u_{n+2} + u_{n+3} - \cdots)$。将其重新加括号，利用单调性可知 $|R_n| \le u_{n+1}$。这个性质在数值计算中非常有用，可以直接用下一项的绝对值来估计截断误差。
+\end{proofidea}
+
+\newpage
+\section{绝对收敛与条件收敛 (教材 9.4.2)}
+
+\subsection{两种收敛的本质区别}
+
+\begin{intuition}
+\textbf{级数收敛的“硬度”分类}
+当我们把级数各项取绝对值后，得到一个新的正项级数 $\sum |a_n|$。根据 $\sum a_n$ 和 $\sum |a_n|$ 的敛散性组合，我们可以把收敛的级数分为两类：
+\begin{itemize}
+    \item \textbf{绝对收敛}：$\sum |a_n|$ 收敛。这意味着级数收敛得很“踏实”，各项的绝对值加起来都是有限的。正负抵消不是它收敛的主要原因。
+    \item \textbf{条件收敛}：$\sum a_n$ 收敛，但 $\sum |a_n|$ 发散。这意味着级数收敛\textbf{完全是靠正负项精巧的相互抵消}勉强维持的。它非常“脆弱”，一旦改变求和顺序，结果就可能大变样。
+\end{itemize}
+\textbf{生活比喻}：绝对收敛就像你的“总资产”（正负资产绝对值之和）是有限的，你怎么 rearrange（重排）你的账单，总净资产不变。条件收敛就像你“借新还旧”，总资产是无限的，但通过精妙的资金链（特定的求和顺序）维持着账面平衡，一旦顺序乱了，资金链就断了。
+\end{intuition}
+
+\begin{definition}[绝对收敛与条件收敛]
+设 $\sum a_n$ 为一般项级数。
+\begin{enumerate}
+    \item 若正项级数 $\sum |a_n|$ \textbf{收敛}，则称 $\sum a_n$ \textbf{绝对收敛}。
+    \item 若 $\sum a_n$ \textbf{收敛}，但 $\sum |a_n|$ \textbf{发散}，则称 $\sum a_n$ \textbf{条件收敛}。
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[绝对收敛必收敛]
+若级数 $\sum a_n$ 绝对收敛，则它必然\textbf{收敛}。
+\end{theorem}
+
+\begin{proofidea}
+\textbf{证明思路（利用柯西准则与三角不等式）}：
+\begin{enumerate}
+    \item 因为 $\sum |a_n|$ 收敛，由正项级数的柯西准则：$\forall \epsilon > 0, \exists N$，当 $n > N$ 时，对任意 $p$，有 $\sum_{k=n+1}^{n+p} |a_k| < \epsilon$。
+    \item 根据绝对值三角不等式：
+    \[
+    \left| \sum_{k=n+1}^{n+p} a_k \right| \le \sum_{k=n+1}^{n+p} |a_k| < \epsilon
+    \]
+    \item 这说明 $\sum a_n$ 也满足柯西收敛准则，故 $\sum a_n$ 收敛。
+\end{enumerate}
+\textbf{细节提醒}：逆命题不成立！条件收敛的级数（如交错调和级数 $\sum \frac{(-1)^{n-1}}{n}$）收敛，但不绝对收敛。
+\end{proofidea}
+
+\begin{examfocus}
+\textbf{考试实战：如何判断一个一般项级数是绝对收敛还是条件收敛？}
+\begin{enumerate}
+    \item \textbf{第一步}：加上绝对值，变成正项级数 $\sum |a_n|$。
+    \item \textbf{第二步}：用 Lecture 6 的正项级数判别法（比值、根值、比较等）判断 $\sum |a_n|$ 的敛散性。
+    \item \textbf{第三步}：
+    \begin{itemize}
+        \item 若 $\sum |a_n|$ 收敛 $\implies$ 原级数\textbf{绝对收敛}，直接结束。
+        \item 若 $\sum |a_n|$ 发散 $\implies$ \textbf{不能直接说原级数发散}！必须回头用莱布尼茨、阿贝尔或狄利克雷判别法判断原级数 $\sum a_n$ 是否收敛。若收敛，则是\textbf{条件收敛}；若发散，才是\textbf{发散}。
+    \end{itemize}
+\end{enumerate}
+\end{examfocus}
+
+\newpage
+\section{绝对收敛级数的性质 (教材 9.4.3)}
+
+\subsection{重排定理与黎曼定理}
+
+\begin{intuition}
+\textbf{改变求和顺序会影响结果吗？}
+在有限加法中，$1+2+3 = 3+1+2$，加法交换律总是成立的。但在无穷级数中，这未必成立！
+\textbf{黎曼重排定理}告诉我们一个极其反直觉的事实：对于\textbf{条件收敛}的级数，通过巧妙地改变项的排列顺序，可以让它收敛到\textbf{任何你想要的实数}，甚至让它发散到 $\pm\infty$！
+而\textbf{绝对收敛}的级数则非常“坚固”，无论怎么重排，它的敛散性和和都保持不变。
+\end{intuition}
+
+\begin{theorem}[绝对收敛级数的重排定理]
+若级数 $\sum a_n$ 绝对收敛，其和为 $S$。设 $\sum a_{n'}$ 是 $\sum a_n$ 的任意一个重排级数（即 $\{a_{n'}\}$ 是 $\{a_n\}$ 的一个排列），则 $\sum a_{n'}$ 也\textbf{绝对收敛}，且其和仍为 $S$。
+\end{theorem}
+
+\begin{remark}[黎曼重排定理 (Riemann's Rearrangement Theorem)]
+若级数 $\sum a_n$ \textbf{条件收敛}，则对任意给定的实数 $A$（或 $\pm\infty$），都存在 $\{a_n\}$ 的一个重排 $\{a_{n'}\}$，使得 $\sum a_{n'} = A$。
+\textbf{注}：此定理通常作为了解内容，但其深刻揭示了“条件收敛”的脆弱性，是理解绝对收敛必要性的核心。
+\end{remark}
+
+\subsection{级数的乘法（柯西乘积）}
+
+\begin{intuition}
+\textbf{两个无穷级数怎么相乘？}
+多项式相乘是把所有交叉项展开。对于级数 $\sum a_n$ 和 $\sum b_n$，我们定义它们的\textbf{柯西乘积}为 $\sum c_n$，其中 $c_n = \sum_{k=0}^{n} a_k b_{n-k}$（即把所有下标之和为 $n$ 的项加起来）。
+问题是：$\sum c_n$ 收敛吗？它的和等于 $(\sum a_n)(\sum b_n)$ 吗？
+\end{intuition}
+
+\begin{theorem}[柯西乘积定理 (Cauchy Product)]
+若级数 $\sum a_n$ 和 $\sum b_n$ 都\textbf{绝对收敛}，其和分别为 $A$ 和 $B$，则它们的柯西乘积级数 $\sum c_n$ 也\textbf{绝对收敛}，且其和为 $AB$。
+\end{theorem}
+
+\begin{remark}[梅尔滕斯定理 (Mertens' Theorem)]
+如果放宽条件：$\sum a_n$ \textbf{绝对收敛}，$\sum b_n$ 仅仅是\textbf{条件收敛}（或一般收敛），它们的柯西乘积 $\sum c_n$ 依然\textbf{收敛}，且和为 $AB$。
+\textbf{避坑}：如果两个级数都只是\textbf{条件收敛}，它们的柯西乘积\textbf{可能发散}！
+\end{remark}
+
+\newpage
+\section{阿贝尔与狄利克雷判别法 (教材 9.4.4)}
+
+\subsection{处理一般项级数的“终极武器”}
+
+\begin{intuition}
+\textbf{当级数既不是正项，也不是交错时怎么办？}
+比如 $\sum \frac{\sin n}{n}$。它不是正项级数（$\sin n$ 变号），也不是严格的交错级数（符号没有严格的正负交替规律）。莱布尼茨判别法失效了。
+这时候，我们需要引入数学分析中最强大的级数判别工具：\textbf{阿贝尔 (Abel) 判别法}和\textbf{狄利克雷 (Dirichlet) 判别法}。
+\textbf{核心思想}：它们都基于\textbf{阿贝尔变换}（离散版的分部积分法）。把通项 $a_n b_n$ 拆成两部分：一部分 $a_n$ 负责“单调有界/趋于0”，另一部分 $b_n$ 负责“部分和有界/收敛”。两者配合，就能压制住级数的发散趋势。
+\end{intuition}
+
+\begin{lemma}[阿贝尔变换 (Abel's Transformation / 分部求和法)]
+设 $\{a_n\}$ 和 $\{b_n\}$ 为两个数列，记 $B_k = \sum_{i=1}^{k} b_i$（且规定 $B_0 = 0$）。则对任意 $n > m \ge 1$，有：
+\[
+\sum_{k=m}^{n} a_k b_k = a_n B_n - a_m B_{m-1} - \sum_{k=m}^{n-1} (a_{k+1} - a_k) B_k
+\]
+\end{lemma}
+
+\begin{proofidea}
+\textbf{证明思路（离散分部积分）}：
+注意到 $b_k = B_k - B_{k-1}$，代入左边：
+\[
+\sum_{k=m}^{n} a_k (B_k - B_{k-1}) = \sum_{k=m}^{n} a_k B_k - \sum_{k=m}^{n} a_k B_{k-1}
+\]
+对第二个和式进行指标平移（令 $j = k-1$）：
+\[
+\sum_{k=m}^{n} a_k B_{k-1} = \sum_{j=m-1}^{n-1} a_{j+1} B_j
+\]
+将两部分相减，提取公因式 $B_k$，即可得到阿贝尔变换公式。这与连续函数中的分部积分 $\int u dv = uv - \int v du$ 在形式上完美对应。
+\end{proofidea}
+
+\begin{theorem}[狄利克雷判别法 (Dirichlet's Test)]
+设 $\sum a_n b_n$ 为一般项级数，若满足：
+\begin{enumerate}
+    \item 数列 $\{a_n\}$ \textbf{单调}且 $\lim_{n\to\infty} a_n = 0$。
+    \item 级数 $\sum b_n$ 的部分和数列 $\{B_n\}$ \textbf{有界}（即存在 $M>0$，使得 $|B_n| \le M$）。
+\end{enumerate}
+则级数 $\sum a_n b_n$ \textbf{收敛}。
+\end{theorem}
+
+\begin{theorem}[阿贝尔判别法 (Abel's Test)]
+设 $\sum a_n b_n$ 为一般项级数，若满足：
+\begin{enumerate}
+    \item 数列 $\{a_n\}$ \textbf{单调且有界}。
+    \item 级数 $\sum b_n$ \textbf{收敛}。
+\end{enumerate}
+则级数 $\sum a_n b_n$ \textbf{收敛}。
+\end{theorem}
+
+\begin{proofidea}
+\textbf{证明思路（利用阿贝尔变换与柯西准则）}：
+\textbf{狄利克雷判别法证明}：
+要证 $\sum a_n b_n$ 收敛，只需证其满足柯西准则。
+由阿贝尔变换，对任意 $n > m$：
+\[
+\left| \sum_{k=m}^{n} a_k b_k \right| = \left| a_n B_n - a_m B_{m-1} - \sum_{k=m}^{n-1} (a_{k+1} - a_k) B_k \right|
+\]
+因为 $|B_k| \le M$，且 $\{a_n\}$ 单调（不妨设单调递减，则 $a_{k+1} - a_k \le 0$），利用三角不等式放缩：
+\[
+\le |a_n| M + |a_m| M + \sum_{k=m}^{n-1} |a_{k+1} - a_k| M = M \left( a_n + a_m + \sum_{k=m}^{n-1} (a_k - a_{k+1}) \right)
+\]
+中间的求和是裂项相消的：$\sum_{k=m}^{n-1} (a_k - a_{k+1}) = a_m - a_n$。
+因此，上式 $= M (a_n + a_m + a_m - a_n) = 2M a_m$。
+因为 $a_m \to 0$，当 $m$ 充分大时，$2M a_m < \epsilon$。柯西准则得证！
+
+\textbf{阿贝尔判别法证明}：
+因为 $\sum b_n$ 收敛，所以 $\{B_n\}$ 收敛，必然有界（设为 $M$）。
+同时 $\{a_n\}$ 单调有界，由单调有界定理，$\lim a_n = A$ 存在。
+我们可以将 $a_n$ 拆分为 $(a_n - A) + A$。
+则 $\sum a_n b_n = \sum (a_n - A) b_n + A \sum b_n$。
+对于第一部分 $\sum (a_n - A) b_n$，数列 $\{a_n - A\}$ 单调且趋于 0，$\{B_n\}$ 有界，由\textbf{狄利克雷判别法}知其收敛。
+第二部分 $A \sum b_n$ 显然收敛。两者之和收敛，得证。
+\end{proofidea}
+
+\begin{examfocus}
+\textbf{考研/期末核心考点：如何区分并使用这两个判别法？}
+\begin{itemize}
+    \item \textbf{狄利克雷}：$a_n \to 0$（单调），$\sum b_n$ 部分和有界。
+    \textbf{典型应用}：$\sum \frac{\sin nx}{n}$ 或 $\sum \frac{\cos nx}{n}$（$x \neq 2k\pi$）。这里 $a_n = \frac{1}{n} \to 0$，利用积化和差可以证明 $\sum \sin nx$ 的部分和有界。
+    \item \textbf{阿贝尔}：$a_n$ 单调有界（\textbf{不要求趋于0}），$\sum b_n$ 收敛。
+    \textbf{典型应用}：$\sum \frac{(-1)^n}{n} \cdot \frac{n}{n+1}$。这里 $b_n = \frac{(-1)^n}{n}$ 收敛（莱布尼茨），$a_n = \frac{n}{n+1}$ 单调递增且有界（趋于1）。
+\end{itemize}
+\textbf{记忆口诀}：狄利克雷“一零一有界”；阿贝尔“一有界一收敛”。
+\end{examfocus}
+
+\newpage
+\section{本章小结与课后自测}
+
+\subsection{核心概念思维导图}
+\begin{enumerate}
+    \item \textbf{交错级数}：莱布尼茨判别法（单调递减趋于0）。
+    \item \textbf{收敛分类}：绝对收敛（加绝对值收敛） vs 条件收敛（本身收敛但绝对值发散）。绝对收敛必收敛。
+    \item \textbf{绝对收敛性质}：重排不变性，柯西乘积收敛性。（条件收敛不具备这些性质）。
+    \item \textbf{一般项判别法}：阿贝尔变换是核心。狄利克雷（单调趋于0 + 部分和有界），阿贝尔（单调有界 + 收敛）。
+\end{enumerate}
+
+\subsection{自测题（请遮住答案独立思考）}
+\begin{enumerate}
+    \item \textbf{判断题}：若级数 $\sum a_n$ 收敛，则 $\sum a_n^2$ 必收敛。\\
+    \textit{答案：错。反例：条件收敛级数 $a_n = \frac{(-1)^n}{\sqrt{n}}$ 收敛，但 $a_n^2 = \frac{1}{n}$ 是调和级数，发散。若改为“绝对收敛”，则命题成立。}
+
+    \item \textbf{计算题}：判断级数 $\sum_{n=1}^{\infty} \frac{(-1)^n \ln n}{n}$ 是绝对收敛、条件收敛还是发散。\\
+    \textit{答案：加绝对值后为 $\sum \frac{\ln n}{n} > \sum \frac{1}{n}$，发散。原级数是交错级数，令 $f(x) = \frac{\ln x}{x}$，求导可知当 $x > e$ 时单调递减，且 $\lim \frac{\ln n}{n} = 0$。由莱布尼茨判别法，原级数收敛。故为\textbf{条件收敛}。}
+
+    \item \textbf{计算题}：判断 $\sum_{n=1}^{\infty} \frac{\sin n}{n}$ 的敛散性。\\
+    \textit{答案：非交错级数。令 $a_n = \frac{1}{n}$（单调趋于0），$b_n = \sin n$。利用公式 $\sum_{k=1}^n \sin k = \frac{\sin(n/2)\sin((n+1)/2)}{\sin(1/2)}$，可知 $\sum b_n$ 部分和有界。由\textbf{狄利克雷判别法}，级数收敛。}
+
+    \item \textbf{证明题}：设 $\sum a_n$ 绝对收敛，证明 $\sum \frac{a_n}{1 + |a_n|}$ 也绝对收敛。\\
+    \textit{提示：因为 $\frac{|a_n|}{1 + |a_n|} \le |a_n|$，由正项级数的比较判别法直接得证。}
+\end{enumerate}
+
+\vspace{1cm}
+\begin{center}
+\textit{--- Lecture 7 End, Next: Lecture 8 (函数项级数的一致收敛性) ---}
+\end{center}
+
+\end{document}

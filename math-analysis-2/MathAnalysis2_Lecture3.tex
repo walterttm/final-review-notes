@@ -1,0 +1,133 @@
+\documentclass[12pt, a4paper]{article}
+\usepackage{ctex}
+\usepackage{amsmath, amsthm, amssymb}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{enumitem}
+
+% 页面设置
+\geometry{left=2.5cm, right=2.5cm, top=2.5cm, bottom=2.5cm}
+
+% 定义定理环境
+\newtheorem{definition}{\large\bfseries 定义}[section]
+\newtheorem{theorem}{\large\bfseries 定理}[section]
+\newtheorem{lemma}{\large\bfseries 引理}[section]
+\newtheorem{corollary}{\large\bfseries 推论}[section]
+\newtheorem*{remark}{\large\bfseries 通俗解释与思路分析}
+
+% 自定义命令
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\dd}{\mathrm{d}}
+
+\begin{document}
+
+\title{\textbf{数学分析 II 备考指南\\(基于陈纪修《数学分析》第三版)}}
+\author{第 3 讲：定积分在几何计算中的应用与微元法 (7.4 - 7.5)}
+\date{春季第 3 周}
+\maketitle
+\tableofcontents
+\newpage
+
+\section{微元法简介 (7.5) \& 几何应用 (7.4)}
+
+\subsection*{\textcolor{blue}{第一部分：零基础通俗解释 (微积分的“降维打击”)}}
+
+还记得第一周我们学的“切矩形、求和、取极限”吗？其实，在真正的实战中，数学家和物理学家嫌这个过程太啰嗦了，于是他们提取出了一个终极实战秘籍——\textbf{微元法（元素法）}。
+
+\textbf{【微元法心法：找一片，算一片，积一片】}
+假设你面对一个极其不规则的土豆，你想算它的体积。怎么办？
+1. \textbf{找一片}：在距离左端 $x$ 的位置，切一片厚度只有 $dx$ 的土豆片（这就是“微元”）。
+2. \textbf{算一片}：因为这一片太薄了，薄到我们可以把它当成一个绝对的圆柱体或柱体。它的体积就是：截面积 $A(x)$ 乘以厚度 $dx$。所以我们得到了体积微元：$\dd V = A(x) \dd x$。
+3. \textbf{积一片}：把从起点 $a$ 到终点 $b$ 的所有土豆片加起来（积分），就是总体积！
+$$ V = \int_a^b A(x) \dd x $$
+
+这就是微元法的魅力！\textbf{只要你能写出那无限小的一片（微元），整体就等于它的积分。}本周所有的几何公式（面积、体积、弧长），全都是用这个心法推出来的！
+
+\subsection*{\textcolor{blue}{第二部分：严谨数学语言与思路推导}}
+
+\begin{remark}[微元法的严格数学基础]
+微元法看似是物理学家“拍脑袋”想出来的捷径，但它的背后有着极其严密的数学支撑。
+设我们要求的总量是 $Q$（比如面积、体积）。
+\begin{enumerate}
+    \item $Q$ 在区间 $[a,b]$ 上具有\textbf{可加性}（即大区间等于小区间之和，类似定积分性质）。
+    \item 在任意小区间 $[x, x+\Delta x]$ 上，若存在一个连续函数 $f(x)$，使得该区间上的部分量 $\Delta Q$ 可以近似表示为：
+    $$ \Delta Q \approx f(x) \Delta x $$
+    并且它们的误差是比 $\Delta x$ 高阶的无穷小量，即 $\Delta Q - f(x)\Delta x = o(\Delta x)$。
+    \item 那么，$f(x) \dd x$ 就是量 $Q$ 的微元，记作 $\dd Q = f(x) \dd x$。
+    \item 根据牛顿-莱布尼茨公式，总量即为定积分：$Q = \int_a^b f(x) \dd x$。
+\end{enumerate}
+\end{remark}
+
+\newpage
+\subsection{平面区域的面积}
+
+\begin{remark}[面积的推导思路]
+用微元法思想：在 $x$ 处切一刀，宽度为 $dx$。这极窄的一条，可以看作一个高为 $(y_{upper} - y_{lower})$、宽为 $dx$ 的矩形。
+\end{remark}
+
+\begin{theorem}[直角坐标系下的面积公式]
+设平面区域由两条连续曲线 $y = f_{上}(x)$ 和 $y = f_{下}(x)$ 以及直线 $x = a, x = b$ ($a < b$) 围成，则其面积为：
+$$ A = \int_a^b [f_{上}(x) - f_{下}(x)] \dd x $$
+若曲线由 $x = \varphi(y)$ 给出，类似有：
+$$ A = \int_c^d [\varphi_{右}(y) - \varphi_{左}(y)] \dd y $$
+\end{theorem}
+
+\begin{remark}[参数方程下的面积]
+如果边界曲线由参数方程 $\begin{cases} x = x(t) \\ y = y(t) \end{cases}$ ($\alpha \le t \le \beta$) 给出，且 $x(t), y(t)$ 连续可导。
+\textbf{思路：} 直接代入换元！在 $A = \int_a^b y \dd x$ 中，因为 $\dd x = x'(t) \dd t$，代入即可得：
+$$ A = \int_\alpha^\beta y(t) x'(t) \dd t $$
+\textbf{注意：} 积分上下限必须保证 $x(\alpha) = a, x(\beta) = b$（即从左到右）。
+\end{remark}
+
+\subsection{空间立体的体积}
+
+\begin{theorem}[平行截面已知的立体体积]
+设一个立体夹在 $x=a$ 和 $x=b$ 两个平面之间。若过点 $x$ 且垂直于 $x$ 轴的截面面积为已知的连续函数 $A(x)$。
+\textbf{思路：} 体积微元 $\dd V = \text{截面积} \times \text{厚度} = A(x) \dd x$。故体积为：
+$$ V = \int_a^b A(x) \dd x $$
+\end{theorem}
+
+\begin{theorem}[旋转体体积公式 -- 重点！]
+设曲线 $y = f(x)$ ($f(x) \ge 0$) 绕 $x$ 轴旋转一周形成立体。
+\textbf{思路：} 垂直于 $x$ 轴切一片，截面是一个圆，半径是 $y$，面积是 $\pi y^2$。
+\begin{enumerate}
+    \item \textbf{圆盘法（切片法）}：体积微元 $\dd V = \pi [f(x)]^2 \dd x$。
+    $$ V_x = \pi \int_a^b [f(x)]^2 \dd x $$
+    \item \textbf{圆柱壳法（绕 $y$ 轴旋转，对 $x$ 积分时）}：若绕 $y$ 轴旋转，我们在 $x$ 处剥一层“圆柱面”。底面半径是 $x$，高是 $f(x)$，厚度是 $dx$。
+    体积微元 $\dd V = 2\pi x f(x) \dd x$ （圆柱侧面积 $=$ 周长 $\times$ 高）。
+    $$ V_y = 2\pi \int_a^b x f(x) \dd x $$
+\end{enumerate}
+\end{theorem}
+
+\subsection{平面曲线的弧长}
+
+\begin{remark}[弧长公式的推导 -- “化曲为直”的极限]
+怎么测量一条弯曲的铁丝有多长？在最严谨的数学语言中，我们采用“折线逼近”法。
+在曲线上取 $n$ 个点连成折线，当分点无限多、最长的一段趋于 0 时，折线总长度的极限就是弧长。
+而在微分层面：一小段弧长 $\dd s$ 可以看作直角三角形的斜边，直角边分别是 $\dd x$ 和 $\dd y$。由勾股定理：$\dd s = \sqrt{(\dd x)^2 + (\dd y)^2}$。
+\end{remark}
+
+\begin{theorem}[弧长计算公式]
+设曲线 $y=f(x)$ 在 $[a,b]$ 上具有连续导数（即属于光滑曲线）。
+1. \textbf{直角坐标：}
+$$ L = \int_a^b \sqrt{1 + [f'(x)]^2} \dd x $$
+2. \textbf{参数方程} ($\begin{cases} x=x(t) \\ y=y(t) \end{cases}$, $\alpha \le t \le \beta$)：
+$$ L = \int_\alpha^\beta \sqrt{[x'(t)]^2 + [y'(t)]^2} \dd t $$
+3. \textbf{极坐标} ($r = r(\theta)$, $\alpha \le \theta \le \beta$)：
+（利用微积分推导可得极坐标下的直角变换 $x = r\cos\theta, y = r\sin\theta$）
+$$ L = \int_\alpha^\beta \sqrt{[r(\theta)]^2 + [r'(\theta)]^2} \dd \theta $$
+\end{theorem}
+
+\vspace{1cm}
+\hrule
+\vspace{0.5cm}
+\noindent\textbf{【本节课后作业预告与提示】(对应教材 7.4 节课后题)}\\
+针对你的作业 7.4：1, 3, 5, 7, 10, 12, 14。\\[0.2em]
+\textbf{做题核心提示（避坑指南）：}
+\begin{itemize}
+    \item \textbf{一定要画图！一定要画图！一定要画图！} 数学的几何应用题，纯靠想象极容易把上限和下限搞反。先画出曲线，求出交点，确定积分的上下限。
+    \item \textbf{找微元}：无论题目求面积、体积还是弧长，做作业时强制自己写出 $\dd A$, $\dd V$, $\dd S$ 的表达式。这是培养数学直觉的关键。
+    \item \textbf{积分技巧的考验}：求出弧长或面积的公式后，剩下的就是纯粹的不定积分计算了（往往会遇到三角换元、分部积分等）。如果算不出最终数值，一定要回头复习大一上的积分技巧表！
+\end{itemize}
+
+\end{document}

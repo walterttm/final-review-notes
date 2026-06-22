@@ -1,0 +1,317 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+% 基础宏包
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+% 定理环境设置
+\newtheorem{definition}{定义}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}{引理}[section]
+\newtheorem{corollary}{推论}[section]
+\newtheorem{example}{例子}[section]
+\newtheorem{remark}{注记}[section]
+
+% 自定义颜色框环境
+\newtcolorbox{intuition}{
+    colback=blue!5!white,
+    colframe=blue!75!black,
+    fonttitle=\bfseries,
+    title=【通俗理解与概念由来】,
+    breakable
+}
+
+\newtcolorbox{proofidea}{
+    colback=green!5!white,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    title=【证明思路与细节剖析】,
+    breakable
+}
+
+\newtcolorbox{checklist}{
+    colback=red!5!white,
+    colframe=red!75!black,
+    fonttitle=\bfseries,
+    title=【写作与排版 Checklist】
+}
+
+\newtcolorbox{algobox}{
+    colback=gray!3!white,
+    colframe=gray!75!black,
+    fonttitle=\bfseries,
+    title=算法,
+    breakable
+}
+
+\newcommand{\algorithmname}[1]{\begin{center}\textbf{#1}\end{center}}
+
+\newtcolorbox{examfocus}{
+    colback=orange!5!white,
+    colframe=orange!80!black,
+    fonttitle=\bfseries,
+    title=【考试重点与避坑指南】,
+    breakable
+}
+
+% 数学符号简写
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\Y}{\mathcal{Y}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\Lc}{\mathcal{L}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\thetah}{\hat{\theta}}
+\newcommand{\xb}{\boldsymbol{x}}
+\newcommand{\wb}{\boldsymbol{w}}
+\newcommand{\yb}{\boldsymbol{y}}
+
+\title{\textbf{数据建模与分析 讲义：第十章}\\ \large MCMC 采样方法}
+\author{基于李航《统计学习方法》第19章}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{checklist}
+\textbf{本章写作自检清单：}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{符号一致性}：马尔可夫链状态 $X_t$，转移概率 $P_{ij}$，平稳分布 $\pi$，提议分布 $q(\cdot|\cdot)$。
+    \item \textbf{大括号闭合}：严禁在自定义宏或 tcolorbox 参数中出现未匹配的 \texttt{\}}。
+    \item \textbf{枚举环境规范}：所有列表使用 \texttt{enumerate} 或 \texttt{itemize}。
+\end{enumerate}
+\end{checklist}
+
+\tableofcontents
+\newpage
+
+\section{蒙特卡洛方法}
+
+\begin{intuition}
+\textbf{为什么需要蒙特卡洛方法？}
+想象你要计算圆周率 $\pi$。一个巧妙的方法是：画一个边长为 2 的正方形，里面画一个内切圆。然后往正方形里随机撒豆子。落在圆内的豆子比例应该约等于圆面积与正方形面积之比 = $\pi/4$。
+
+这就是蒙特卡洛方法的精髓：\textbf{用随机采样来估算一个难以直接计算的量}。
+
+在贝叶斯统计中，我们经常需要计算期望 $\E_{p(x)}[f(x)] = \int f(x)p(x) dx$，但这个积分在高维空间几乎无法用数值积分计算。蒙特卡洛方法只需要从 $p(x)$ 中采样 $x^{(1)}, \dots, x^{(S)}$，然后用样本均值近似：
+\[
+\E[f(x)] \approx \frac{1}{S} \sum_{s=1}^{S} f(x^{(s)})
+\]
+\end{intuition}
+
+\begin{definition}[蒙特卡洛估计]
+设 $X^{(1)}, X^{(2)}, \cdots, X^{(S)}$ 是从分布 $p(x)$ 中独立同分布（i.i.d.）采样的样本，则函数 $f(x)$ 的期望的蒙特卡洛估计为：
+\[
+\E_p[f(x)] = \int f(x) p(x) dx \approx \frac{1}{S} \sum_{s=1}^{S} f(X^{(s)})
+\]
+由大数定律，当 $S \to \infty$ 时，估计依概率收敛到真实期望。
+\end{definition}
+
+\begin{examfocus}
+\textbf{关键问题}：
+\begin{itemize}
+    \item 如果可以直接从 $p(x)$ 采样，蒙特卡洛估计很简单。
+    \item 但在高维复杂分布中，\textbf{直接采样通常不可行}。
+    \item 这就是 MCMC（Markov Chain Monte Carlo）的用武之地：通过构造一个马尔可夫链，使其平稳分布恰好是 $p(x)$，然后从链中"采样"。
+\end{itemize}
+\end{examfocus}
+
+\section{马尔可夫链}
+
+\begin{definition}[马尔可夫链]
+设随机过程 $\{X_t, t = 0, 1, 2, \cdots\}$ 的状态空间为 $\mathcal{X}$，如果满足\textbf{马尔可夫性}（无记忆性）：
+\[
+P(X_{t+1} = x | X_t = x_t, X_{t-1} = x_{t-1}, \cdots, X_0 = x_0) = P(X_{t+1} = x | X_t = x_t)
+\]
+即下一时刻的状态只依赖于当前状态，而与过去状态无关。
+
+\textbf{转移概率矩阵}：$P_{ij} = P(X_{t+1} = j | X_t = i)$，满足：
+\begin{enumerate}
+    \item $P_{ij} \geq 0$
+    \item $\sum_{j} P_{ij} = 1$
+\end{enumerate}
+\end{definition}
+
+\begin{definition}[平稳分布]
+设马尔可夫链的转移概率矩阵为 $P$，分布 $\pi = (\pi_1, \pi_2, \cdots)$ 称为\textbf{平稳分布}，如果：
+\[
+\pi_j = \sum_{i} \pi_i P_{ij}, \quad \forall j
+\]
+写成向量形式：$\pi = \pi P$。
+
+\textbf{直观理解}：如果当前时刻的分布是 $\pi$，经过一步转移后分布仍然是 $\pi$，不再变化。
+\end{definition}
+
+\begin{theorem}[细致平衡条件 (Detailed Balance)]
+如果分布 $\pi$ 和转移概率 $P$ 满足：
+\[
+\pi_i P_{ij} = \pi_j P_{ji}, \quad \forall i, j
+\]
+则 $\pi$ 是马尔可夫链的平稳分布。
+\end{theorem}
+
+\begin{proof}
+\textbf{证明}：对细致平衡条件两边关于 $i$ 求和：
+\[
+\sum_i \pi_i P_{ij} = \sum_i \pi_j P_{ji} = \pi_j \sum_i P_{ji} = \pi_j \cdot 1 = \pi_j
+\]
+即 $\pi_j = \sum_i \pi_i P_{ij}$，这正是平稳分布的定义。$\square$
+\end{proof}
+
+\begin{examfocus}
+\textbf{细致平衡 vs 平稳分布}：
+\begin{itemize}
+    \item 平稳分布：$\pi_j = \sum_i \pi_i P_{ij}$（流入 = 流出，宏观层面）。
+    \item 细致平衡：$\pi_i P_{ij} = \pi_j P_{ji}$（任意两点间流入 = 流出，微观层面）。
+    \item 细致平衡是\textbf{充分条件}但不是必要条件。满足细致平衡一定满足平稳分布，但满足平稳分布不一定满足细致平衡。
+    \item MCMC 的核心思想：构造一个马尔可夫链，使其满足细致平衡条件，从而平稳分布就是我们要采样的目标分布 $p(x)$。
+\end{itemize}
+\end{examfocus}
+
+\newpage
+\section{Metropolis-Hastings 算法}
+
+\begin{intuition}
+\textbf{MH 算法的思路}：
+假设我们想从分布 $p(x)$ 采样，但不知道怎么做。我们可以"瞎走" —— 随机选一个下一步去哪里（提议），然后根据一定的规则决定是否接受这个提议。
+
+关键问题：\textbf{接受率应该怎么设，才能保证最终的平稳分布是 $p(x)$？} MH 算法给出的答案是：
+\[
+\alpha(x, x') = \min\left(1, \frac{p(x') q(x|x')}{p(x) q(x'|x)}\right)
+\]
+其中 $q(x'|x)$ 是提议分布。如果 $p$ 和 $q$ 是对称的（$q(x'|x) = q(x|x')$），就退化为原始的 Metropolis 算法。
+\end{intuition}
+
+\begin{algobox}
+\algorithmname{Metropolis-Hastings 算法}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{初始化}：随机选择初始状态 $x^{(0)}$，设定迭代次数 $T$。
+    \item \textbf{对 $t = 0, 1, \cdots, T-1$}：
+    \begin{enumerate}
+        \item \textbf{提议}：从提议分布 $q(x'|x^{(t)})$ 采样候选状态 $x'$。
+        \item \textbf{计算接受率}：$\displaystyle \alpha = \min\left(1, \frac{p(x') q(x^{(t)}|x')}{p(x^{(t)}) q(x'|x^{(t)})}\right)$。
+        \item \textbf{接受/拒绝}：从 $U(0, 1)$ 采样 $u$，如果 $u < \alpha$，接受 $x^{(t+1)} = x'$；否则拒绝 $x^{(t+1)} = x^{(t)}$。
+    \end{enumerate}
+    \item \textbf{输出}：去掉前 $B$ 个样本（Burn-in），剩下的近似来自 $p(x)$。
+\end{enumerate}
+\end{algobox}
+
+\begin{proofidea}
+\textbf{为什么 MH 算法的平稳分布是 $p(x)$？}
+\begin{enumerate}
+    \item 验证细致平衡条件：
+    \[
+    p(x^{(t)}) \alpha(x^{(t)}, x') q(x'|x^{(t)}) = p(x') \alpha(x', x^{(t)}) q(x^{(t)}|x')
+    \]
+    \item 分两种情况：
+    \begin{itemize}
+        \item 如果 $\frac{p(x') q(x^{(t)}|x')}{p(x^{(t)}) q(x'|x^{(t)})} \geq 1$，则 $\alpha(x^{(t)}, x') = 1$，$\alpha(x', x^{(t)}) = \frac{p(x^{(t)}) q(x'|x^{(t)})}{p(x') q(x^{(t)}|x')} \leq 1$。
+        \item 左边 $= p(x^{(t)}) \cdot 1 \cdot q(x'|x^{(t)})$。
+        \item 右边 $= p(x') \cdot \frac{p(x^{(t)}) q(x'|x^{(t)})}{p(x') q(x^{(t)}|x')} \cdot q(x^{(t)}|x') = p(x^{(t)}) q(x'|x^{(t)})$。
+        \item 左右相等，细致平衡成立。$\square$
+    \end{itemize}
+\end{enumerate}
+\end{proofidea}
+
+\section{吉布斯抽样 (Gibbs Sampling)}
+
+\begin{intuition}
+\textbf{吉布斯抽样的思路}：
+假设你要从高维分布 $p(x_1, x_2, \cdots, x_d)$ 采样，直接采样很难。但如果你知道每个变量的\textbf{条件分布} $p(x_i | x_{-i})$（其中 $x_{-i}$ 表示除 $x_i$ 外的所有变量），那就简单了：
+
+每次只更新一个变量，从它的条件分布中采样，其他变量保持不变。轮流更新所有变量，最终得到的样本就来自联合分布 $p(x_1, \cdots, x_d)$。
+
+这就像在黑暗中摸索一座山的高度：你每次只朝一个方向走一步，看看是高了还是低了，慢慢就能摸清整座山的形状。
+\end{intuition}
+
+\begin{algobox}
+\algorithmname{吉布斯抽样算法}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{初始化}：设所有变量的初始值为 $(x_1^{(0)}, x_2^{(0)}, \cdots, x_d^{(0)})$。
+    \item \textbf{对 $t = 0, 1, \cdots, T-1$}：
+    \begin{enumerate}
+        \item 从 $p(x_1 | x_2^{(t)}, \cdots, x_d^{(t)})$ 采样 $x_1^{(t+1)}$。
+        \item 从 $p(x_2 | x_1^{(t+1)}, x_3^{(t)}, \cdots, x_d^{(t)})$ 采样 $x_2^{(t+1)}$。
+        \item 依次类推，直到从 $p(x_d | x_1^{(t+1)}, \cdots, x_{d-1}^{(t+1)})$ 采样 $x_d^{(t+1)}$。
+    \end{enumerate}
+    \item \textbf{输出}：$\{(x_1^{(t)}, \cdots, x_d^{(t)})\}_{t=1}^{T}$ 近似来自联合分布。
+\end{enumerate}
+\end{algobox}
+
+\begin{theorem}[吉布斯抽样是 MH 的特例]
+吉布斯抽样可以看作 Metropolis-Hastings 算法的特例，其中提议分布为条件分布 $q(\xb' | \xb) = p(x_i' | \xb_{-i})$，此时接受率 $\alpha = 1$。
+\end{theorem}
+
+\begin{proofidea}
+\textbf{证明思路}：
+\begin{enumerate}
+    \item 提议分布 $q(x_i' | x_i) = p(x_i' | \xb_{-i})$。
+    \item MH 接受率：
+    \[
+    \alpha = \min\left(1, \frac{p(\xb') \cdot p(x_i | \xb_{-i}')}{p(\xb) \cdot p(x_i' | \xb_{-i})}\right)
+    \]
+    \item 由条件概率定义：$p(x_i | \xb_{-i}) = \frac{p(\xb)}{p(\xb_{-i})}$，代入得：
+    \[
+    \alpha = \min\left(1, \frac{p(\xb') \cdot \frac{p(\xb)}{p(\xb')}}{p(\xb) \cdot \frac{p(\xb')}{p(\xb_{-i})}}\right) = \min\left(1, 1\right) = 1
+    \]
+    \item 因此吉布斯抽样总是接受提议，不需要 MH 的接受/拒绝步骤。$\square$
+\end{enumerate}
+\end{proofidea}
+
+\begin{examfocus}
+\textbf{MCMC 的考试要点}：
+\begin{itemize}
+    \item 细致平衡条件 $\pi_i P_{ij} = \pi_j P_{ji}$ 是平稳分布的充分条件。
+    \item MH 接受率公式 $\displaystyle \alpha = \min\left(1, \frac{p(x')q(x|x')}{p(x)q(x'|x)}\right)$ 必须记住。
+    \item 吉布斯抽样是 MH 的特例，接受率为 1。
+    \item Burn-in（预热期）：去掉前若干个样本，因为初始状态可能不在平稳分布中。
+    \item 样本相关性：MCMC 产生的样本不是独立的，需要间隔采样（Thinning）来降低相关性。
+    \item 收敛诊断：常用 Gelman-Rubin 统计量或观察迹线图来判断链是否收敛。
+\end{itemize}
+\end{examfocus}
+
+\newpage
+\section{本章小结与课后自测}
+
+\subsection{核心公式速查表}
+\begin{enumerate}
+    \item \textbf{蒙特卡洛估计}：$\displaystyle \E[f(x)] \approx \frac{1}{S} \sum_{s=1}^{S} f(X^{(s)})$
+    \item \textbf{平稳分布}：$\pi = \pi P$
+    \item \textbf{细致平衡}：$\pi_i P_{ij} = \pi_j P_{ji}$
+    \item \textbf{MH 接受率}：$\displaystyle \alpha = \min\left(1, \frac{p(x')q(x|x')}{p(x)q(x'|x)}\right)$
+    \item \textbf{吉布斯抽样}：依次从 $p(x_i | \xb_{-i})$ 采样
+\end{enumerate}
+
+\subsection{自测题}
+\begin{enumerate}
+    \item \textbf{证明题}：证明满足细致平衡条件的分布一定是平稳分布。\\
+    \textit{答案：对细致平衡两边关于 $i$ 求和即得。}
+
+    \item \textbf{推导题}：推导 MH 算法的接受率公式，验证细致平衡条件。\\
+    \textit{答案：见上面 proofidea。}
+
+    \item \textbf{简答题}：吉布斯抽样与 Metropolis-Hastings 算法的关系是什么？\\
+    \textit{答案：吉布斯抽样是 MH 的特例，提议分布为条件分布，接受率恒为 1。}
+
+    \item \textbf{计算题}：给定联合分布 $p(x_1, x_2)$，用吉布斯抽样生成 100 个样本。\\
+    \textit{答案：先推导两个条件分布，然后交替采样。}
+\end{enumerate}
+
+\vspace{1cm}
+\begin{center}
+\textit{--- Chapter 10 End, Next: Chapter 11 (深度学习) ---}
+\end{center}
+
+\end{document}

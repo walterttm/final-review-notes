@@ -1,0 +1,415 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+% 基础宏包
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+% 定理环境设置
+\newtheorem{definition}{定义}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}{引理}[section]
+\newtheorem{corollary}{推论}[section]
+\newtheorem{example}{例子}[section]
+\newtheorem{remark}{注记}[section]
+
+% 自定义颜色框环境
+\newtcolorbox{intuition}{
+    colback=blue!5!white,
+    colframe=blue!75!black,
+    fonttitle=\bfseries,
+    title=【通俗理解与概念由来】,
+    breakable
+}
+
+\newtcolorbox{proofidea}{
+    colback=green!5!white,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    title=【证明思路与细节剖析】,
+    breakable
+}
+
+\newtcolorbox{checklist}{
+    colback=red!5!white,
+    colframe=red!75!black,
+    fonttitle=\bfseries,
+    title=【写作与排版 Checklist】
+}
+
+\newtcolorbox{algobox}{
+    colback=gray!3!white,
+    colframe=gray!75!black,
+    fonttitle=\bfseries,
+    title=算法,
+    breakable
+}
+
+\newtcolorbox{examfocus}{
+    colback=orange!5!white,
+    colframe=orange!80!black,
+    fonttitle=\bfseries,
+    title=【考试重点与避坑指南】,
+    breakable
+}
+
+\newcommand{\algorithmname}[1]{\par\medskip\noindent\textbf{#1}\medskip}
+
+% 数学符号简写
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\Y}{\mathcal{Y}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\Lc}{\mathcal{L}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\thetah}{\hat{\theta}}
+\newcommand{\xb}{\boldsymbol{x}}
+\newcommand{\wb}{\boldsymbol{w}}
+\newcommand{\yb}{\boldsymbol{y}}
+
+\title{\textbf{数据建模与分析 讲义：第二章}\\ \large k近邻法与朴素贝叶斯}
+\author{基于李航《统计学习方法》第二版}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{checklist}
+\textbf{本章写作自检清单：}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{符号一致性}：距离度量用 $d(\xb_i, \xb_j)$ 或 $\|\xb_i - \xb_j\|_p$；概率用 $P(\cdot)$。
+    \item \textbf{大括号闭合}：严禁在自定义宏或 tcolorbox 参数中出现未匹配的 \texttt{\}}。
+    \item \textbf{枚举环境规范}：所有列表使用 \texttt{enumerate} 或 \texttt{itemize}。
+\end{enumerate}
+\end{checklist}
+
+\tableofcontents
+\newpage
+
+\section{k近邻法 (教材 第3章)}
+
+\subsection{k近邻的基本概念}
+
+\begin{intuition}
+\textbf{为什么需要 k近邻？}
+俗话说"物以类聚，人以群分"。如果你搬到一个新小区，怎么判断这个小区安不安全？最简单的方法是看看你周围最近的几个邻居——如果大部分邻居都是守法公民，那这个小区很可能也很安全。
+
+k近邻法（k-Nearest Neighbors, kNN）就是这种思想的数学化：\textbf{一个新样本的类别，由它在特征空间中最近的 k 个邻居的类别投票决定}。它没有显式的"训练"过程，而是直接把整个训练集存下来，等到预测时才临时计算距离。因此 kNN 是一种\textbf{惰性学习}（Lazy Learning）算法。
+\end{intuition}
+
+\begin{definition}[k近邻模型]
+k近邻法的模型由以下三部分确定：
+\begin{enumerate}
+    \item \textbf{距离度量}：特征空间中对两个样本相似程度的量化。
+    \item \item \textbf{k 值的选择}：选取多少个最近邻居参与投票。
+    \item \textbf{分类决策规则}：通常是多数表决（Majority Voting），即取 k 个邻居中出现频率最高的类别。
+\end{enumerate}
+\end{definition}
+
+\subsection{距离度量}
+
+\begin{definition}[Lp 距离]
+设 $\xb_i, \xb_j \in \R^n$ 为两个 n 维特征向量，则 Lp 距离定义为：
+\[
+L_p(\xb_i, \xb_j) = \left(\sum_{l=1}^{n} |x_i^{(l)} - x_j^{(l)}|^p\right)^{1/p}
+\]
+其中 $p \geq 1$。常见的特殊情况：
+\begin{itemize}
+    \item $p = 1$：\textbf{曼哈顿距离}（Manhattan Distance）
+    \[
+    L_1(\xb_i, \xb_j) = \sum_{l=1}^{n} |x_i^{(l)} - x_j^{(l)}|
+    \]
+    \item $p = 2$：\textbf{欧氏距离}（Euclidean Distance）
+    \[
+    L_2(\xb_i, \xb_j) = \sqrt{\sum_{l=1}^{n} (x_i^{(l)} - x_j^{(l)})^2}
+    \]
+    \item $p \to \infty$：\textbf{切比雪夫距离}
+    \[
+    L_\infty(\xb_i, \xb_j) = \max_l |x_i^{(l)} - x_j^{(l)}|
+    \]
+\end{itemize}
+\end{definition}
+
+\begin{definition}[Minkowski 距离]
+Lp 距离是 Minkowski 距离的特例。Minkowski 距离定义为：
+\[
+D(\xb_i, \xb_j) = \left(\sum_{l=1}^{n} |x_i^{(l)} - x_j^{(l)}|^p\right)^{1/p}
+\]
+当 $p=1$ 时为 Manhattan 距离，$p=2$ 时为 Euclidean 距离。
+\end{definition}
+
+\subsection{k 值的选择}
+
+\begin{examfocus}
+\textbf{k 值对模型的影响（高频考点）}：
+\begin{itemize}
+    \item \textbf{k 过小}（如 k=1）：模型复杂度高，容易过拟合。近邻投票的结果对噪声敏感，决策边界非常不规则。
+    \item \textbf{k 过大}（如 k=N）：模型复杂度低，容易欠拟合。无论输入什么，都预测为训练集中最多的那个类别。
+    \item \textbf{通常取较小的 k 值}，并通过交叉验证选择最优 k。经验上常取 $k \leq \sqrt{N}$（N 为训练样本数）。
+\end{itemize}
+\textbf{注意}：k 值的选择直接影响\textbf{偏差-方差权衡}（Bias-Variance Tradeoff）。
+\end{examfocus}
+
+\begin{proofidea}
+\textbf{k 值与过拟合/欠拟合的关系}：
+\begin{enumerate}
+    \item k=1 时，每个训练样本都有自己的"领地"（Voronoi 单元），训练误差为 0，但测试误差可能很大 —— 典型的过拟合。
+    \item k=N 时，所有样本都属于同一个类别（训练集多数类），训练误差很大，测试误差也很大 —— 欠拟合。
+    \item 随着 k 增大，决策边界越来越平滑，模型复杂度降低，偏差增大但方差减小。
+\end{enumerate}
+\end{proofidea}
+
+\subsection{k近邻法的实现：kd 树}
+
+\begin{intuition}
+\textbf{暴力搜索的问题}：
+如果用暴力方法，对新样本 $\xb$，需要计算它与所有 N 个训练样本的距离，然后排序找最近的 k 个。时间复杂度为 $O(N \cdot n)$，其中 n 是特征维度。当 N 很大时，这非常慢。
+
+\textbf{kd 树的思路}：
+就像在字典中查找单词不用逐页翻阅一样，kd 树通过对特征空间进行\textbf{递归二分}，将搜索复杂度降到 $O(n \log N)$。它的核心思想是：每一层按一个维度切分空间，左子树该维度的值较小，右子树较大。
+\end{intuition}
+
+\begin{definition}[kd 树]
+kd 树（k-dimensional tree）是一棵二叉树，表示对 n 维空间（在 kNN 中即为 n 维特征空间）的划分。
+
+\textbf{构造算法}：
+\begin{enumerate}
+    \item 根节点对应包含所有样本的空间区域。
+    \item 选择第 $d$ 维（$d = \text{depth} \bmod n$）作为切分维度。
+    \item 取所有样本在第 $d$ 维上的中位数作为切分点（保证左右子树样本数大致相等）。
+    \item 左子树对应第 $d$ 维小于等于切分点的样本，右子树对应大于切分点的样本。
+    \item 递归构造左右子树，直到所有样本都被包含。
+\end{enumerate}
+\end{definition}
+
+\begin{algobox}
+\algorithmname{kd 树的构建}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{输入}：n 维空间数据集 $T = \{\xb_1, \xb_2, \cdots, \xb_N\}$。
+    \item \textbf{递归过程}：
+    \begin{enumerate}
+        \item 如果数据集为空，返回空树。
+        \item 选择切分维度 $d = \text{depth} \bmod n$。
+        \item 取第 $d$ 维的中位数 $x_d^*$ 作为切分点。
+        \item 以 $x_d^*$ 将空间分为两部分：左半部分 $D_L = \{\xb \in T \mid x_d \leq x_d^*\}$，右半部分 $D_R = \{\xb \in T \mid x_d > x_d^*\}$。
+        \item 以 $x_d^*$ 为切分点创建一个节点。
+        \item 递归地对 $D_L$ 和 $D_R$ 构造左右子树。
+    \end{enumerate}
+    \item \textbf{输出}：构造好的 kd 树。
+\end{enumerate}
+\end{algobox}
+
+\begin{algobox}
+\algorithmname{kd 树的最近邻搜索}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{输入}：构造好的 kd 树；目标点 $\xb$。
+    \item 从根节点出发，沿树下行到叶节点（类似于二分查找），将该叶节点的实例作为"当前最近点"。
+    \item \textbf{回溯}：从叶节点父节点开始，递归向上回溯：
+    \begin{enumerate}
+        \item 如果当前节点比当前最近点更近，更新当前最近点。
+        \item 检查当前节点的另一次子节点对应的区域是否与以 $\xb$ 为中心、当前最近距离为半径的超球体相交：如果相交，说明另一侧可能有更近的点，需要进入另一侧子树搜索。
+    \end{enumerate}
+    \item 回到根节点时，搜索结束，当前最近点即为最近邻。
+\end{enumerate}
+\end{algobox}
+
+\begin{example}[kd 树最近邻搜索]
+设训练数据集为 $\xb_1=(2,3)^T, \xb_2=(5,4)^T, \xb_3=(9,6)^T, \xb_4=(4,7)^T, \xb_5=(8,1)^T, \xb_6=(7,2)^T$，求 $\xb = (6.2, 3)^T$ 的最近邻。
+
+\textbf{kd 树构建}（交替选择 x 和 y 维度）：
+\begin{itemize}
+    \item 第 0 层（选 x 维）：中位数为 $x = 7$，根节点 $\xb_6 = (7,2)^T$。
+    \item 左子树（$x \leq 7$）：$\{(2,3), (5,4), (4,7)\}$，第 1 层选 y 维，中位 $y = 4$，节点 $\xb_2 = (5,4)^T$。
+    \item 右子树（$x > 7$）：$\{(9,6), (8,1)\}$，第 1 层选 y 维，中位 $y = 1$，节点 $\xb_5 = (8,1)^T$。
+    \item 继续递归……
+\end{itemize}
+
+\textbf{搜索}：从根 $(7,2)$ 出发，$6.2 < 7$ 向左到 $(5,4)$，$3 < 4$ 向左到叶 $(2,3)$。当前最近点为 $(2,3)$，距离 $\sqrt{(6.2-2)^2+(3-3)^2} = 4.2$。回溯检查是否需要搜索另一侧……
+\end{example}
+
+\newpage
+\section{朴素贝叶斯 (教材 第4章)}
+
+\subsection{贝叶斯估计基础}
+
+\begin{intuition}
+\textbf{朴素贝叶斯的核心思想}：
+假设你早上起来看到地面是湿的。你想知道昨晚下雨的概率。这就是一个"果推因"的问题。
+
+贝叶斯公式告诉了我们如何利用这个"果"（地面湿）来更新我们对"因"（下雨）的信念：
+\[
+P(\text{下雨}|\text{地面湿}) = \frac{P(\text{地面湿}|\text{下雨}) \cdot P(\text{下雨})}{P(\text{地面湿})}
+\]
+
+其中：
+\begin{itemize}
+    \item $P(\text{下雨})$ 是\textbf{先验概率}——在下雨之前你认为下雨的可能性。
+    \item $P(\text{地面湿}|\text{下雨})$ 是\textbf{似然}——如果真的下雨了，地面湿的概率有多大。
+    \item $P(\text{下雨}|\text{地面湿})$ 是\textbf{后验概率}——看到地面湿了之后，你对下雨可能性的新评估。
+\end{itemize}
+
+朴素贝叶斯分类器就是用这个公式，根据特征向量 $\xb$ 来计算每个类别的后验概率，然后选概率最大的类别。
+\end{intuition}
+
+\subsection{朴素贝叶斯算法}
+
+\begin{definition}[条件独立性假设]
+设 $\xb = (x^{(1)}, x^{(2)}, \cdots, x^{(n)})^T$ 为 n 维特征向量。朴素贝叶斯假设\textbf{各个特征在给定类别 $y$ 的条件下是条件独立的}：
+\[
+P(\xb|y) = \prod_{j=1}^{n} P(x^{(j)}|y)
+\]
+这个假设非常强（现实中特征往往相关），因此称为"朴素"（Naive）。
+\end{definition}
+
+\begin{theorem}[朴素贝叶斯分类器]
+设 $X$ 为特征空间，$Y \in \{C_1, C_2, \cdots, C_K\}$ 为类别集合。朴素贝叶斯模型通过学习先验概率 $P(Y = C_k)$ 和各特征的conditional概率 $P(X^{(j)} = x^{(j)} | Y = C_k)$ 来实现分类。
+
+对新的输入 $\xb$，后验概率为：
+\[
+P(Y = C_k | \xb) = \frac{P(Y = C_k) \prod_{j=1}^{n} P(X^{(j)} = x^{(j)} | Y = C_k)}{\sum_{l=1}^{K} P(Y = C_l) \prod_{j=1}^{n} P(X^{(j)} = x^{(j)} | Y = C_l)}
+\]
+
+\textbf{朴素贝叶斯分类规则}（期望风险最小化）：
+\[
+y = f(\xb) = \arg\max_{k} P(Y = C_k) \prod_{j=1}^{n} P(X^{(j)} = x^{(j)} | Y = C_k)
+\]
+\end{theorem}
+
+\begin{proofidea}
+\textbf{为什么这是期望风险最小化？}
+\begin{enumerate}
+    \item 0-1 损失函数下，期望风险为：
+    \[
+    R(f) = \mathbb{E}[L(Y, f(X))] = \mathbb{E}\left[\mathbb{I}(f(X) \neq Y)\right]
+    \]
+    \item 条件期望风险（给定 $\xb$ 时的风险）为：
+    \[
+    R(c|\xb) = P(f(\xb) \neq Y | \xb) = 1 - P(f(\xb) = Y | \xb)
+    \]
+    \item 要使 $R(c|\xb)$ 最小，就要使 $P(f(\xb) = Y | \xb)$ 最大，即选后验概率最大的类别。
+    \item 由贝叶斯公式，这等价于最大化分子 $P(Y = C_k) \prod_j P(X^{(j)} = x^{(j)} | Y = C_k)$。$\square$
+\end{enumerate}
+\end{proofidea}
+
+\subsection{朴素贝叶斯的三种变体}
+
+\begin{definition}[参数估计方法]
+朴素贝叶斯的关键是估计先验概率和条件概率，有以下两种方法：
+\begin{enumerate}
+    \item \textbf{极大似然估计}：用频率估计概率。
+    \[
+    P(Y = C_k) = \frac{\displaystyle \sum_{i=1}^{N} \mathbb{I}(y_i = C_k)}{N}
+    \]
+    \[
+    P(X^{(j)} = a_{jl} | Y = C_k) = \frac{\displaystyle \sum_{i=1}^{N} \mathbb{I}(x_i^{(j)} = a_{jl}, y_i = C_k)}{\displaystyle \sum_{i=1}^{N} \mathbb{I}(y_i = C_k)}
+    \]
+    \item \textbf{贝叶斯估计}：引入拉普拉斯修正（Laplace Correction），避免零概率问题。
+    \[
+    P(Y = C_k) = \frac{\displaystyle \sum_{i=1}^{N} \mathbb{I}(y_i = C_k) + \lambda}{N + S\lambda}
+    \]
+    \[
+    P(X^{(j)} = a_{jl} | Y = C_k) = \frac{\displaystyle \sum_{i=1}^{N} \mathbb{I}(x_i^{(j)} = a_{jl}, y_i = C_k) + \lambda}{\displaystyle \sum_{i=1}^{N} \mathbb{I}(y_i = C_k) + S_j\lambda}
+    \]
+    其中 $\lambda \geq 0$。当 $\lambda = 1$ 时称为\textbf{拉普拉斯修正}。$S$ 为类别数，$S_j$ 为第 j 维特征的取值数。
+\end{enumerate}
+\end{definition}
+
+\begin{examfocus}
+\textbf{拉普拉斯修正的必要性}：
+\begin{itemize}
+    \item 如果某个特征值在训练集中未出现在某类别下，极大似然估计会得到 $P = 0$。
+    \item 由于朴素贝叶斯的条件概率是连乘形式，任何一个因子为零，整个后验概率就为零 —— 这显然不合理。
+    \item 拉普拉斯修正通过在分子加 $\lambda$、分母加 $S_j\lambda$ 来避免零概率。
+\end{itemize}
+\end{examfocus}
+
+\begin{definition}[朴素贝叶斯的三个变体]
+根据特征的类型不同，朴素贝叶斯有三种常见变体：
+\begin{enumerate}
+    \item \textbf{多项式模型}（Multinomial NB）：适用于离散特征（如词频），需拉普拉斯修正。
+    \item \textbf{高斯模型}（Gaussian NB）：适用于连续特征，假设每个特征的条件分布为高斯分布：
+    \[
+    P(X^{(j)} = x^{(j)} | Y = C_k) = \frac{1}{\sqrt{2\pi}\sigma_{jk}} \exp\left(-\frac{(x^{(j)} - \mu_{jk})^2}{2\sigma_{jk}^2}\right)
+    \]
+    其中 $\mu_{jk}$ 和 $\sigma_{jk}^2$ 分别是第 $k$ 类中第 $j$ 维特征的均值和方差。
+    \item \textbf{伯努利模型}（Bernoulli NB）：适用于二元特征（如词是否存在）。
+\end{enumerate}
+\end{definition}
+
+\begin{example}[高斯朴素贝叶斯手算]
+设有一个二分类问题，类别 $y \in \{+1, -1\}$，特征 $x \in \R$ 为连续值。
+
+训练数据：
+\begin{itemize}
+    \item $y = +1$ 的样本：$x \in \{2, 3, 3, 4, 5\}$，均值 $\mu_{+1} = 3.4$，方差 $\sigma_{+1}^2 = 1.04$。
+    \item $y = -1$ 的样本：$x \in \{5, 6, 6, 7, 8\}$，均值 $\mu_{-1} = 6.4$，方差 $\sigma_{-1}^2 = 2.8$。
+\end{itemize}
+
+先验概率：$P(y = +1) = P(y = -1) = \frac{1}{2}$。
+
+对新的样本 $x = 3$，计算：
+\[
+P(x=3|y=+1) = \frac{1}{\sqrt{2\pi \cdot 1.04}} \exp\left(-\frac{(3 - 3.4)^2}{2 \cdot 1.04}\right) \approx 0.352
+\]
+\[
+P(x=3|y=-1) = \frac{1}{\sqrt{2\pi \cdot 2.8}} \exp\left(-\frac{(3 - 6.4)^2}{2 \cdot 2.8}\right) \approx 0.014
+\]
+
+后验概率（不计归一化分母）：
+\[
+P(y=+1|x=3) \propto \frac{1}{2} \cdot 0.352 = 0.176
+\]
+\[
+P(y=-1|x=3) \propto \frac{1}{2} \cdot 0.014 = 0.007
+\]
+
+因为 $0.176 > 0.007$，所以预测 $y = +1$。
+\end{example}
+
+\newpage
+\section{本章小结与课后自测}
+
+\subsection{核心公式速查表}
+\begin{enumerate}
+    \item \textbf{kNN 距离}：$L_p(\xb_i, \xb_j) = \left(\sum_{l=1}^{n} |x_i^{(l)} - x_j^{(l)}|^p\right)^{1/p}$
+    \item \textbf{贝叶斯公式}：$\displaystyle P(Y|X) = \frac{P(X|Y)P(Y)}{P(X)}$
+    \item \textbf{朴素贝叶斯分类}：$\displaystyle y = \arg\max_k P(Y=C_k) \prod_{j=1}^{n} P(X^{(j)}=x^{(j)}|Y=C_k)$
+    \item \textbf{高斯条件概率}：$\displaystyle P(x^{(j)}|C_k) = \frac{1}{\sqrt{2\pi}\sigma_{jk}} \exp\left(-\frac{(x^{(j)}-\mu_{jk})^2}{2\sigma_{jk}^2}\right)$
+    \item \textbf{拉普拉斯修正}：分子 $+ \lambda$，分母 $+ S\lambda$（$\lambda=1$ 为 Laplace）
+\end{enumerate}
+
+\subsection{自测题}
+\begin{enumerate}
+    \item \textbf{简答题}：说明 k 值大小对 kNN 模型复杂度的影响，以及如何选择最优 k。\\
+    \textit{答案：k 越小模型越复杂（低偏差高方差），k 越大模型越简单（高偏差低方差）。通过交叉验证选择最优 k。}
+
+    \item \textbf{计算题}：给定训练数据，用高斯朴素贝叶斯对一个新样本进行分类（参考上面的 example）。\\
+    \textit{答案：先计算各类的均值和方差，再代入高斯公式求条件概率，最后比较后验概率。}
+
+    \item \textbf{证明题}：证明朴素贝叶斯分类器在 0-1 损失下等价于期望风险最小化。\\
+    \textit{答案：见定理证明，关键是在条件期望风险 $R(c|\xb) = 1 - P(f(\xb)=Y|\xb)$ 最小的意义下，选后验概率最大的类别。}
+
+    \item \textbf{填空题}：朴素贝叶斯的"朴素"指的是 \underline{\hspace{4cm}} 假设。\\
+    \textit{答案：条件独立性（给定类别下各特征相互独立）。}
+\end{enumerate}
+
+\vspace{1cm}
+\begin{center}
+\textit{--- Chapter 2 End, Next: Chapter 3 (决策树) ---}
+\end{center}
+
+\end{document}

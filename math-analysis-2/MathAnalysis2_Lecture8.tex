@@ -1,0 +1,366 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+% 基础宏包
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+% 定理环境设置
+\newtheorem{definition}{定义}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}{引理}[section]
+\newtheorem{corollary}{推论}[section]
+\newtheorem{example}{例子}[section]
+\newtheorem{remark}{注记}[section]
+
+% 自定义颜色框环境
+\newtcolorbox{intuition}{
+    colback=blue!5!white,
+    colframe=blue!75!black,
+    fonttitle=\bfseries,
+    title=【通俗理解与概念由来】,
+    breakable
+}
+
+\newtcolorbox{proofidea}{
+    colback=green!5!white,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    title=【证明思路与细节剖析】,
+    breakable
+}
+
+\newtcolorbox{checklist}{
+    colback=red!5!white,
+    colframe=red!75!black,
+    fonttitle=\bfseries,
+    title=【写作与排版 Checklist】
+}
+
+\newtcolorbox{examfocus}{
+    colback=orange!5!white,
+    colframe=orange!80!black,
+    fonttitle=\bfseries,
+    title=【考试重点与避坑指南】,
+    breakable
+}
+
+% 数学符号简写
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\limsupn}{\limsup_{n\to\infty}}
+\newcommand{\liminfn}{\liminf_{n\to\infty}}
+\newcommand{\supn}{\sup_{k\ge n}}
+\newcommand{\infn}{\inf_{k\ge n}}
+
+\title{\textbf{数学分析 II 讲义：Lecture 8}\\ \large 函数项级数的一致收敛性}
+\author{基于陈纪修《数学分析》第三版}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{checklist}
+\textbf{作者后续写作自检清单（严格执行）：}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{大括号转义与闭合}：严禁在文本命令中出现未转义的裸大括号。所有集合表示必须使用 \texttt{\textbackslash\{} 和 \texttt{\textbackslash\}}。
+    \item \textbf{枚举环境规范}：所有列表严格使用 \texttt{enumerate} 或 \texttt{itemize}，杜绝非标准环境。
+    \item \textbf{特殊字符转义}：正文中的百分号必须使用 \texttt{\textbackslash\%}，下划线使用 \texttt{\textbackslash\_}。
+    \item \textbf{公式配对}：所有 \texttt{\textbackslash left} 与 \texttt{\textbackslash right} 必须严格配对，不可跨行。
+\end{enumerate}
+\end{checklist}
+
+\tableofcontents
+\newpage
+
+\section{函数列与点态收敛的“灾难” (教材 10.1)}
+
+\subsection{函数列与函数项级数的基本概念}
+
+\begin{intuition}
+\textbf{从“数”到“函数”的跨越}
+在前面几讲中，我们研究的级数 $\sum a_n$ 每一项都是一个固定的“数”。现在，我们让每一项变成一个“函数” $u_n(x)$，这就构成了\textbf{函数项级数} $\sum u_n(x)$。
+对于定义域内的每一个固定的 $x_0$，$\sum u_n(x_0)$ 就是一个普通的数项级数。如果这个数项级数收敛，我们就说函数项级数在 $x_0$ 处\textbf{点态收敛}（或逐点收敛）。把所有收敛的点收集起来，就得到了\textbf{收敛域}，并在其上定义了一个\textbf{和函数} $S(x)$。
+\end{intuition}
+
+\begin{definition}[函数列的点态收敛]
+设 $\{f_n(x)\}$ 是定义在集合 $D$ 上的函数列。如果对于每一个固定的 $x \in D$，数列 $\{f_n(x)\}$ 都收敛于某个极限 $f(x)$，则称函数列 $\{f_n(x)\}$ 在 $D$ 上\textbf{点态收敛}（或逐点收敛）于 $f(x)$，记作：
+\[
+\lim_{n\to\infty} f_n(x) = f(x), \quad x \in D
+\]
+用 $\epsilon-N$ 语言表述：$\forall x \in D, \forall \epsilon > 0, \exists N \in \N^+$，当 $n > N$ 时，有 $|f_n(x) - f(x)| < \epsilon$。
+\end{definition}
+
+\begin{remark}
+\textbf{致命的细节：$N$ 的依赖性}
+在点态收敛的定义中，$N$ 不仅依赖于给定的误差 $\epsilon$，\textbf{还依赖于点 $x$}！我们通常记作 $N = N(\epsilon, x)$。
+这意味着，对于不同的 $x$，函数列逼近极限函数的“速度”可能是完全不同的。有的点逼近得快（需要的 $N$ 小），有的点逼近得慢（需要的 $N$ 大）。
+\end{remark}
+
+\subsection{点态收敛的“灾难”（反例剖析）}
+
+\begin{intuition}
+\textbf{点态收敛为什么不够用？}
+在微积分中，我们最喜欢“性质良好的函数”（连续、可导、可积）。
+一个极其自然的问题是：如果 $f_n(x)$ 都是连续函数，且点态收敛于 $f(x)$，那么极限函数 $f(x)$ 也是连续的吗？
+直觉告诉我们是，但数学的反例狠狠地打了直觉的脸。点态收敛太“弱”了，它无法保证分析性质的传递！
+\end{intuition}
+
+\begin{example}[连续性被破坏的经典反例]
+考察函数列 $f_n(x) = x^n$ 在区间 $D = [0, 1]$ 上的收敛性。
+\textbf{解}：
+当 $x \in [0, 1)$ 时，$\lim_{n\to\infty} x^n = 0$。
+当 $x = 1$ 时，$\lim_{n\to\infty} 1^n = 1$。
+因此，点态收敛的极限函数为：
+\[
+f(x) = \begin{cases}
+0, & 0 \le x < 1 \\
+1, & x = 1
+\end{cases}
+\]
+\textbf{灾难发生}：每一个 $f_n(x) = x^n$ 都是极其光滑的连续函数，但极限函数 $f(x)$ 在 $x=1$ 处却\textbf{不连续}！
+\textbf{原因剖析}：在靠近 $x=1$ 的地方（比如 $x=0.999$），$x^n$ 衰减到 0 的速度极其缓慢，需要非常大的 $N$。这种“逼近速度的不一致”导致了极限函数在边界处发生了“断裂”。
+\end{example}
+
+\begin{example}[积分号下取极限失效]
+考察 $f_n(x) = 2n^2 x e^{-n^2 x^2}$ 在 $[0, 1]$ 上的收敛性。
+\textbf{解}：
+对任意固定的 $x \in [0, 1]$，当 $n \to \infty$ 时，指数项 $e^{-n^2 x^2}$ 衰减速度远快于多项式 $n^2$，故 $\lim_{n\to\infty} f_n(x) = 0$。即极限函数 $f(x) \equiv 0$。
+显然 $\int_0^1 f(x) dx = 0$。
+但是，我们先积分再求极限：
+\[
+\int_0^1 f_n(x) dx = \left[ -e^{-n^2 x^2} \right]_0^1 = 1 - e^{-n^2}
+\]
+当 $n \to \infty$ 时，$\lim_{n\to\infty} \int_0^1 f_n(x) dx = 1$。
+\textbf{灾难发生}：$\lim \int f_n \neq \int \lim f_n$！极限运算与积分运算\textbf{不能交换顺序}。
+\end{example}
+
+\newpage
+\section{一致收敛的严格定义与几何直观 (教材 10.2)}
+
+\subsection{从“点态”到“一致”}
+
+\begin{intuition}
+\textbf{如何拯救分析性质？——“一致收敛”登场}
+点态收敛失败的根源在于 $N$ 依赖于 $x$（逼近速度不均匀）。为了修复这个问题，数学家提出了\textbf{一致收敛}：
+要求存在一个\textbf{统一的、与 $x$ 无关的 $N$}，使得当 $n > N$ 时，\textbf{所有}的 $x \in D$ 都能同时满足 $|f_n(x) - f(x)| < \epsilon$。
+\textbf{几何直观（管子模型）}：
+画出极限函数 $y = f(x)$ 的图像。对于给定的误差 $\epsilon$，我们在 $f(x)$ 上下各平移 $\epsilon$，画出一个宽度为 $2\epsilon$ 的“带状管子”（或称 $\epsilon$-邻域）。
+一致收敛意味着：只要 $n$ 足够大（$n > N$），函数 $y = f_n(x)$ 的\textbf{整条曲线}都会乖乖地钻进这个管子里，没有任何一个点会“探头”出去。
+\end{intuition}
+
+\begin{definition}[函数列的一致收敛]
+设函数列 $\{f_n(x)\}$ 在 $D$ 上点态收敛于 $f(x)$。如果对于任意给定的 $\epsilon > 0$，\textbf{存在仅依赖于 $\epsilon$ 的正整数 $N = N(\epsilon)$}（与 $x$ 无关），使得当 $n > N$ 时，对\textbf{一切} $x \in D$，都有：
+\[
+|f_n(x) - f(x)| < \epsilon
+\]
+则称函数列 $\{f_n(x)\}$ 在 $D$ 上\textbf{一致收敛}于 $f(x)$，记作 $f_n(x) \rightrightarrows f(x) \ (n \to \infty)$。
+\end{definition}
+
+\begin{definition}[函数项级数的一致收敛]
+若函数项级数 $\sum_{n=1}^{\infty} u_n(x)$ 的部分和函数列 $S_n(x) = \sum_{k=1}^n u_k(x)$ 在 $D$ 上一致收敛于和函数 $S(x)$，则称该级数在 $D$ 上\textbf{一致收敛}。
+\end{definition}
+
+\subsection{一致收敛的等价刻画（上确界法）}
+
+\begin{intuition}
+\textbf{如何把 $\forall x$ 转化为好计算的公式？}
+定义中的“对一切 $x \in D$ 都有 $|f_n(x) - f(x)| < \epsilon$”，在数学上等价于“$|f_n(x) - f(x)|$ 在 $D$ 上的\textbf{最大值（或上确界）}小于 $\epsilon$”。
+这就把一致收敛的判断，转化为了求一个关于 $n$ 的数列的极限问题！
+\end{intuition}
+
+\begin{theorem}[一致收敛的上确界判别法]
+函数列 $\{f_n(x)\}$ 在 $D$ 上一致收敛于 $f(x)$ 的\textbf{充分必要条件}是：
+\[
+\lim_{n\to\infty} \sup_{x \in D} |f_n(x) - f(x)| = 0
+\]
+\end{theorem}
+
+\begin{proofidea}
+\textbf{证明思路}：
+\begin{enumerate}
+    \item \textbf{必要性}：若一致收敛，$\forall \epsilon > 0, \exists N$，当 $n > N$ 时，对所有 $x \in D$ 有 $|f_n(x) - f(x)| < \epsilon$。因此上确界 $\sup_{x \in D} |f_n(x) - f(x)| \le \epsilon$。由极限定义即得。
+    \item \textbf{充分性}：若上确界极限为 0，则 $\forall \epsilon > 0, \exists N$，当 $n > N$ 时，$\sup_{x \in D} |f_n(x) - f(x)| < \epsilon$。既然最大值都小于 $\epsilon$，那对任意具体的 $x$，自然也有 $|f_n(x) - f(x)| < \epsilon$。且这个 $N$ 只由上确界的极限决定，与 $x$ 无关。
+\end{enumerate}
+\end{proofidea}
+
+\begin{examfocus}
+\textbf{考试必考题型：证明或证伪一致收敛}
+\textbf{标准解题套路}：
+\begin{enumerate}
+    \item \textbf{第一步}：先求出点态收敛的极限函数 $f(x)$（固定 $x$，求 $\lim_{n\to\infty} f_n(x)$）。
+    \item \textbf{第二步}：构造差值函数 $g_n(x) = |f_n(x) - f(x)|$。
+    \item \textbf{第三步}：求 $g_n(x)$ 在定义域 $D$ 上的上确界（通常通过求导找极值点，或者利用不等式放缩）。
+    \item \textbf{第四步}：计算 $\lim_{n\to\infty} \sup_{x \in D} g_n(x)$。若为 0 则一致收敛；若不为 0 则非一致收敛。
+\end{enumerate}
+\end{examfocus}
+
+\begin{example}[上确界法的实战应用]
+判断 $f_n(x) = \frac{nx}{1 + n^2 x^2}$ 在 $D = (0, 1)$ 上是否一致收敛。
+\textbf{解}：
+\textbf{第一步}：固定 $x \in (0, 1)$，当 $n \to \infty$ 时，分母中 $n^2 x^2$ 起主导作用，故 $\lim_{n\to\infty} f_n(x) = 0$。极限函数 $f(x) = 0$。
+\textbf{第二步}：差值函数 $g_n(x) = |f_n(x) - 0| = \frac{nx}{1 + n^2 x^2}$。
+\textbf{第三步}：求上确界。利用基本不等式 $1 + n^2 x^2 \ge 2nx$，可得：
+\[
+g_n(x) = \frac{nx}{1 + n^2 x^2} \le \frac{nx}{2nx} = \frac{1}{2}
+\]
+当 $nx = 1$ 即 $x = \frac{1}{n}$ 时等号成立。因为当 $n$ 充分大时 $\frac{1}{n} \in (0, 1)$，所以 $\sup_{x \in (0, 1)} g_n(x) = \frac{1}{2}$。
+\textbf{第四步}：$\lim_{n\to\infty} \sup_{x \in (0, 1)} g_n(x) = \frac{1}{2} \neq 0$。
+\textbf{结论}：该函数列在 $(0, 1)$ 上\textbf{不一致收敛}。
+\end{example}
+
+\newpage
+\section{一致收敛的柯西准则与判别法 (教材 10.3)}
+
+\subsection{柯西一致收敛准则}
+
+\begin{theorem}[函数列的柯西一致收敛准则]
+函数列 $\{f_n(x)\}$ 在 $D$ 上一致收敛的\textbf{充要条件}是：
+$\forall \epsilon > 0, \exists N$，当 $n, m > N$ 时，对一切 $x \in D$，有 $|f_n(x) - f_m(x)| < \epsilon$。
+（等价于 $\lim_{n,m \to \infty} \sup_{x \in D} |f_n(x) - f_m(x)| = 0$）。
+\end{theorem}
+
+\begin{theorem}[函数项级数的柯西一致收敛准则]
+级数 $\sum u_n(x)$ 在 $D$ 上一致收敛的\textbf{充要条件}是：
+$\forall \epsilon > 0, \exists N$，当 $n > N$ 时，对任意正整数 $p$ 和一切 $x \in D$，有：
+\[
+\left| \sum_{k=n+1}^{n+p} u_k(x) \right| < \epsilon
+\]
+\end{theorem}
+
+\subsection{三大常用判别法}
+
+\begin{theorem}[魏尔斯特拉斯 M-判别法 (Weierstrass M-Test / 优级数法)]
+设函数项级数 $\sum u_n(x)$ 定义在 $D$ 上。如果存在正项数列 $\{M_n\}$，使得：
+\begin{enumerate}
+    \item 对一切 $x \in D$，有 $|u_n(x)| \le M_n$（即 $M_n$ 是 $u_n(x)$ 的“优级数”）。
+    \item 数项级数 $\sum M_n$ \textbf{收敛}。
+\end{enumerate}
+则级数 $\sum u_n(x)$ 在 $D$ 上\textbf{绝对且一致收敛}。
+\end{theorem}
+
+\begin{proofidea}
+\textbf{证明思路}：
+直接利用级数的柯西一致收敛准则。
+因为 $\sum M_n$ 收敛，由数项级数的柯西准则，$\forall \epsilon > 0, \exists N$，当 $n > N$ 时，对任意 $p$，有 $\sum_{k=n+1}^{n+p} M_k < \epsilon$。
+对于一切 $x \in D$，利用绝对值三角不等式：
+\[
+\left| \sum_{k=n+1}^{n+p} u_k(x) \right| \le \sum_{k=n+1}^{n+p} |u_k(x)| \le \sum_{k=n+1}^{n+p} M_k < \epsilon
+\]
+满足柯西一致收敛准则，得证。
+\textbf{细节剖析}：M-判别法是考试中最常用、最无脑的方法。它的本质是用一个“收敛的常数级数”去压制函数项级数。缺点是它只能判断“绝对一致收敛”，对于条件一致收敛的级数（如 $\sum \frac{\sin nx}{n}$）无能为力。
+\end{proofidea}
+
+\begin{theorem}[狄利克雷与阿贝尔一致收敛判别法]
+设级数 $\sum a_n(x) b_n(x)$ 定义在 $D$ 上。
+\begin{enumerate}
+    \item \textbf{狄利克雷判别法}：若 $a_n(x)$ 关于 $n$ 单调且\textbf{一致趋于 0}（即 $\sup_{x} |a_n(x)| \to 0$），且 $\sum b_n(x)$ 的部分和函数列在 $D$ 上\textbf{一致有界}，则级数一致收敛。
+    \item \textbf{阿贝尔判别法}：若 $a_n(x)$ 关于 $n$ 单调且\textbf{一致有界}，且级数 $\sum b_n(x)$ 在 $D$ 上\textbf{一致收敛}，则级数一致收敛。
+\end{enumerate}
+\end{theorem}
+
+\begin{examfocus}
+\textbf{避坑指南：一致有界 vs 逐点有界}
+在使用狄利克雷判别法时，必须要求部分和 $B_n(x) = \sum_{k=1}^n b_k(x)$ 是\textbf{一致有界}的！
+即存在一个\textbf{统一的常数} $M$，使得对所有 $n$ 和\textbf{所有} $x \in D$，都有 $|B_n(x)| \le M$。
+如果只是“逐点有界”（对每个 $x$ 存在 $M_x$），是不能保证一致收敛的！
+\end{examfocus}
+
+\newpage
+\section{一致收敛级数的分析性质 (教材 10.4)}
+
+\subsection{极限运算的三大交换定理}
+
+\begin{intuition}
+\textbf{为什么我们要费尽心机引入一致收敛？}
+因为只有在“一致收敛”的保护伞下，极限运算才能与连续、积分、求导这三大分析运算安全地交换顺序！这是函数项级数理论的最高潮。
+\end{intuition}
+
+\begin{theorem}[连续性：极限与连续可交换]
+若函数列 $\{f_n(x)\}$ 在 $D$ 上\textbf{一致收敛}于 $f(x)$，且每个 $f_n(x)$ 在 $x_0 \in D$ 处连续，则极限函数 $f(x)$ 在 $x_0$ 处也\textbf{连续}。
+即：$\lim_{x \to x_0} \lim_{n \to \infty} f_n(x) = \lim_{n \to \infty} \lim_{x \to x_0} f_n(x)$。
+\end{theorem}
+
+\begin{theorem}[可积性：极限与积分可交换（逐项积分定理）]
+若函数列 $\{f_n(x)\}$ 在闭区间 $[a, b]$ 上\textbf{一致收敛}于 $f(x)$，且每个 $f_n(x)$ 在 $[a, b]$ 上连续（或可积），则 $f(x)$ 在 $[a, b]$ 上也可积，且：
+\[
+\lim_{n\to\infty} \int_a^b f_n(x) \, dx = \int_a^b \left( \lim_{n\to\infty} f_n(x) \right) dx = \int_a^b f(x) \, dx
+\]
+对于级数形式：若 $\sum u_n(x)$ 在 $[a,b]$ 上一致收敛且各项连续，则 $\int_a^b \sum u_n(x) dx = \sum \int_a^b u_n(x) dx$。
+\end{theorem}
+
+\begin{proofidea}
+\textbf{逐项积分定理的证明思路}：
+利用积分的线性性质和绝对值不等式：
+\[
+\left| \int_a^b f_n(x) dx - \int_a^b f(x) dx \right| = \left| \int_a^b (f_n(x) - f(x)) dx \right| \le \int_a^b |f_n(x) - f(x)| dx
+\]
+因为一致收敛，$\sup_{x \in [a,b]} |f_n(x) - f(x)| \to 0$。
+所以上式 $\le (b - a) \sup_{x \in [a,b]} |f_n(x) - f(x)| \to 0$。得证。
+\textbf{细节剖析}：这里巧妙地利用了闭区间长度 $(b-a)$ 是一个常数，将上确界的极限转化为积分差值的极限。
+\end{proofidea}
+
+\begin{theorem}[可导性：极限与求导可交换（逐项求导定理）]
+设函数列 $\{f_n(x)\}$ 在 $[a, b]$ 上满足：
+\begin{enumerate}
+    \item 每个 $f_n(x)$ 都有\textbf{连续的导数} $f_n'(x)$。
+    \item 函数列 $\{f_n(x)\}$ 在 $[a, b]$ 上\textbf{点态收敛}于 $f(x)$（至少在某一点 $x_0$ 收敛即可）。
+    \item \textbf{导函数列} $\{f_n'(x)\}$ 在 $[a, b]$ 上\textbf{一致收敛}于某个函数 $g(x)$。
+\end{enumerate}
+则极限函数 $f(x)$ 在 $[a, b]$ 上可导，且 $f'(x) = g(x)$，即：
+\[
+\frac{d}{dx} \left( \lim_{n\to\infty} f_n(x) \right) = \lim_{n\to\infty} \left( \frac{d}{dx} f_n(x) \right)
+\]
+\end{theorem}
+
+\begin{examfocus}
+\textbf{逐项求导定理的“苛刻”条件（极易错点）}
+\begin{enumerate}
+    \item 注意！逐项求导定理要求的\textbf{不是}原函数列 $\{f_n(x)\}$ 一致收敛，而是\textbf{导函数列} $\{f_n'(x)\}$ 必须一致收敛！
+    \item 原函数列 $\{f_n(x)\}$ 甚至不需要一致收敛，只需要在某一点收敛即可（当然，在导函数列一致收敛的前提下，原函数列会自动一致收敛）。
+    \item \textbf{实战口诀}：“求导看导数，积分看本身”。判断能否逐项积分，看原级数是否一致收敛；判断能否逐项求导，看求导后的级数是否一致收敛。
+\end{enumerate}
+\end{examfocus}
+
+\newpage
+\section{本章小结与课后自测}
+
+\subsection{核心概念思维导图}
+\begin{enumerate}
+    \item \textbf{点态收敛}：固定 $x$ 看数列。$N$ 依赖于 $x$。无法保证连续、可导、可积性质的传递。
+    \item \textbf{一致收敛}：统一的 $N$ 管住所有的 $x$。几何直观是“进入 $\epsilon$ 管子”。
+    \item \textbf{判断方法}：上确界法（$\sup |f_n - f| \to 0$）最通用；M-判别法最省事（找收敛的优级数）；狄利克雷/阿贝尔处理条件一致收敛。
+    \item \textbf{三大分析性质}：一致收敛 $\implies$ 极限与连续可交换、极限与积分可交换；导函数列一致收敛 $\implies$ 极限与求导可交换。
+\end{enumerate}
+
+\subsection{自测题（请遮住答案独立思考）}
+\begin{enumerate}
+    \item \textbf{判断题}：若 $f_n(x)$ 在 $(0,1)$ 上一致收敛于 $f(x)$，且 $f_n(x)$ 连续，则 $f(x)$ 在 $(0,1)$ 上连续。\\
+    \textit{答案：对。一致收敛保证极限函数继承连续性，无论区间是开还是闭。}
+
+    \item \textbf{计算题}：判断级数 $\sum_{n=1}^{\infty} \frac{\cos nx}{n^2}$ 在 $\R$ 上的一致收敛性。\\
+    \textit{答案：因为 $\left| \frac{\cos nx}{n^2} \right| \le \frac{1}{n^2}$，而 $\sum \frac{1}{n^2}$ 收敛。由 Weierstrass M-判别法，该级数在 $\R$ 上一致收敛（且绝对收敛）。}
+
+    \item \textbf{计算题}：证明 $f_n(x) = \frac{\sin nx}{\sqrt{n}}$ 在 $\R$ 上一致收敛于 0。\\
+    \textit{答案：$\sup_{x \in \R} |f_n(x) - 0| = \sup_{x \in \R} \frac{|\sin nx|}{\sqrt{n}} = \frac{1}{\sqrt{n}}$。因为 $\lim_{n\to\infty} \frac{1}{\sqrt{n}} = 0$，由上确界法知一致收敛。}
+
+    \item \textbf{证明题}：设 $\sum u_n(x)$ 在 $[a,b]$ 上一致收敛，且各项连续。证明和函数 $S(x)$ 在 $[a,b]$ 上连续，且可逐项积分。\\
+    \textit{提示：直接引用“连续性定理”和“逐项积分定理”即可，这是定理的直接应用。注意写明前提条件（一致收敛、各项连续、闭区间）。}
+\end{enumerate}
+
+\vspace{1cm}
+\begin{center}
+\textit{--- Lecture 8 End, Next: Lecture 9 (幂级数与泰勒展开) ---}
+\end{center}
+
+\end{document}

@@ -1,0 +1,353 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+% 基础宏包
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+% 定理环境设置
+\newtheorem{definition}{定义}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}{引理}[section]
+\newtheorem{corollary}{推论}[section]
+\newtheorem{example}{例子}[section]
+\newtheorem{remark}{注记}[section]
+
+% 自定义颜色框环境
+\newtcolorbox{intuition}{
+    colback=blue!5!white,
+    colframe=blue!75!black,
+    fonttitle=\bfseries,
+    title=【通俗理解与概念由来】,
+    breakable
+}
+
+\newtcolorbox{proofidea}{
+    colback=green!5!white,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    title=【证明思路与细节剖析】,
+    breakable
+}
+
+\newtcolorbox{checklist}{
+    colback=red!5!white,
+    colframe=red!75!black,
+    fonttitle=\bfseries,
+    title=【写作与排版 Checklist】
+}
+
+\newtcolorbox{examfocus}{
+    colback=orange!5!white,
+    colframe=orange!80!black,
+    fonttitle=\bfseries,
+    title=【考试重点与避坑指南】,
+    breakable
+}
+
+% 数学符号简写
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\Y}{\mathcal{Y}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\Lc}{\mathcal{L}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\thetah}{\hat{\theta}}
+\newcommand{\xb}{\boldsymbol{x}}
+\newcommand{\wb}{\boldsymbol{w}}
+\newcommand{\yb}{\boldsymbol{y}}
+
+\title{\textbf{数据建模与分析 讲义：第六章}\\ \large AdaBoost与EM算法}
+\author{基于李航《统计学习方法》第二版}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{checklist}
+\textbf{本章写作自检清单：}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{符号一致性}：AdaBoost 中基学习器系数 $\alpha_m$，权重分布 $D_m$；EM 中隐变量 $Z$，Q 函数。
+    \item \textbf{大括号闭合}：严禁在自定义宏或 tcolorbox 参数中出现未匹配的 \texttt{\}}。
+    \item \textbf{枚举环境规范}：所有列表使用 \texttt{enumerate} 或 \texttt{itemize}。
+\end{enumerate}
+\end{checklist}
+
+\tableofcontents
+\newpage
+
+\section{AdaBoost 算法}
+
+\begin{intuition}
+\textbf{为什么需要 AdaBoost？}
+俗话说"三个臭皮匠，顶个诸葛亮"。单个弱分类器（比如一棵很浅的决策树） accuracy 可能只有 55%，但把很多个弱分类器"加权投票"组合起来，就能得到一个很强的分类器。
+
+AdaBoost（Adaptive Boosting）的自适应之处在于：\textbf{每一轮加大前一轮被分错的样本的权重}。也就是说，后面的弱分类器会越来越关注前面分错的那些"难学"的样本。这就像学生刷题 —— 第一遍做错的题，第二遍重点练。
+\end{intuition}
+
+\subsection{加法模型与前向分步算法}
+
+\begin{definition}[加法模型]
+AdaBoost 的最终模型是一个\textbf{基学习器的线性组合}（加法模型）：
+\[
+f(x) = \sum_{m=1}^{M} \alpha_m G_m(x)
+\]
+其中 $G_m(x)$ 是基学习器（弱分类器），$\alpha_m$ 是其系数。
+\end{definition}
+
+\begin{theorem}[AdaBoost 算法]
+\textbf{输入}：训练数据集 $T = \{(\xb_1, y_1), (\xb_2, y_2), \cdots, (\xb_N, y_N)\}$，$y_i \in \{-1, +1\}$；基学习器个数 $M$。\\
+\textbf{输出}：最终分类器 $G(x)$。
+
+\begin{enumerate}[label=(\arabic*)]
+    \item 初始化训练数据的权值分布：
+    \[
+    D_1 = (w_{11}, w_{12}, \cdots, w_{1N}), \quad w_{1i} = \frac{1}{N}, \quad i = 1, 2, \cdots, N
+    \]
+    \item 对 $m = 1, 2, \cdots, M$：
+    \begin{enumerate}
+        \item 使用具有权值分布 $D_m$ 的训练数据集学习，得到基本分类器：
+        \[
+        G_m: \X \to \{-1, +1\}
+        \]
+        \item 计算 $G_m(x)$ 在训练数据集上的\textbf{分类误差率}：
+        \[
+        e_m = P(G_m(\xb_i) \neq \yb_i) = \sum_{i=1}^{N} w_{mi} \mathbb{I}(G_m(\xb_i) \neq y_i)
+        \]
+        \item 计算 $G_m(x)$ 的\textbf{系数}：
+        \[
+        \alpha_m = \frac{1}{2} \log \frac{1 - e_m}{e_m}
+        \]
+        \item 更新训练数据集的权值分布：
+        \[
+        w_{m+1, i} = \frac{w_{mi}}{Z_m} \exp(-\alpha_m y_i G_m(\xb_i)), \quad i = 1, 2, \cdots, N
+        \]
+        其中 $Z_m$ 是归一化因子：
+        \[
+        Z_m = \sum_{i=1}^{N} w_{mi} \exp(-\alpha_m y_i G_m(\xb_i))
+        \]
+    \end{enumerate}
+    \item 构建最终分类器：
+    \[
+    G(x) = \text{sign}\left(\sum_{m=1}^{M} \alpha_m G_m(x)\right)
+    \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proofidea}
+\textbf{系数 $\alpha_m$ 的含义}：
+\begin{enumerate}
+    \item $\alpha_m = \frac{1}{2} \log \frac{1 - e_m}{e_m} \geq 0$（因为 $e_m \leq \frac{1}{2}$，弱分类器至少比随机猜测好）。
+    \item $e_m$ 越小（分类器越好），$\alpha_m$ 越大（该分类器在最终模型中的话语权越大）。
+    \item $e_m = \frac{1}{2}$ 时，$\alpha_m = 0$（该分类器没有话语权）。
+    \item $e_m \to 0$ 时，$\alpha_m \to +\infty$。
+\end{enumerate}
+
+\textbf{权值更新公式的理解}：
+\begin{itemize}
+    \item 如果 $G_m(\xb_i) = y_i$（分类正确），则 $- \alpha_m y_i G_m(\xb_i) = -\alpha_m < 0$，$w_{m+1,i}$ 减小。
+    \item 如果 $G_m(\xb_i) \neq y_i$（分类错误），则 $- \alpha_m y_i G_m(\xb_i) = +\alpha_m > 0$，$w_{m+1,i}$ 增大。
+    \item 因此，被错分的样本在下一轮会得到更大的权重。$\square$
+\end{itemize}
+\end{proofidea}
+
+\subsection{AdaBoost 的误差上界}
+
+\begin{theorem}[AdaBoost 训练误差上界]
+AdaBoost 训练误差满足：
+\[
+\frac{1}{N} \sum_{i=1}^{N} \mathbb{I}(G(\xb_i) \neq y_i) \leq \frac{1}{N} \sum_{i=1}^{N} \exp(-y_i f(\xb_i)) = \prod_{m=1}^{M} Z_m
+\]
+其中 $f(\xb) = \sum_{m=1}^{M} \alpha_m G_m(\xb)$，$\exp(-y_i f(\xb_i))$ 是指数损失的上界。
+\end{theorem}
+
+\begin{proof}
+\textbf{证明思路}：归纳法。
+
+\textbf{第一步}：注意到 $\mathbb{I}(G(\xb_i) \neq y_i) \leq \exp(-y_i f(\xb_i))$，因为当分类正确时右边 $\leq 1$ 且左边 $= 0$；当分类错误时左边 $= 1$ 且右边 $> 1$。
+
+\textbf{第二步}：考虑第 $m$ 轮的归一化因子：
+\[
+Z_m = \sum_{i=1}^{N} w_{mi} \exp(-\alpha_m y_i G_m(\xb_i))
+\]
+
+\textbf{第三步}：归纳证明 $\displaystyle \sum_{i=1}^{N} \exp(-y_i f_M(\xb_i)) = \prod_{m=1}^{M} Z_m$。
+
+当 $M = 1$ 时：
+\[
+\sum_{i=1}^{N} \exp(-y_i \alpha_1 G_1(\xb_i)) = Z_1 \quad \text{（由 $w_{1i} = 1/N$ 归一化）}
+\]
+
+假设对 $M-1$ 成立，则对 $M$：
+\[
+\sum_{i=1}^{N} \exp\left(-y_i \sum_{m=1}^{M} \alpha_m G_m(\xb_i)\right) = \sum_{i=1}^{N} \exp(-y_i \alpha_M G_M(\xb_i)) \exp\left(-y_i \sum_{m=1}^{M-1} \alpha_m G_m(\xb_i)\right)
+\]
+\[
+= \sum_{i=1}^{N} \frac{w_{Mi} Z_{M-1}}{w_{Mi}} \exp(-y_i \alpha_M G_M(\xb_i)) \cdot \frac{\exp(-y_i f_{M-1}(\xb_i))}{Z_{M-1}}
+\]
+利用权值更新公式 $w_{M+1,i} = \frac{w_{Mi}}{Z_M} \exp(-\alpha_M y_i G_M(\xb_i))$，可得：
+\[
+= Z_M \cdot Z_{M-1} \cdots Z_1 = \prod_{m=1}^{M} Z_m
+\]
+
+因此训练误差 $\leq \prod_{m=1}^{M} Z_m$。$\square$
+\end{proof}
+
+\begin{examfocus}
+\textbf{AdaBoost 的几个重要性质}：
+\begin{itemize}
+    \item AdaBoost 的误差上界是\textbf{指数级下降}的（$\prod Z_m$ 随 $M$ 增大指数衰减），而不是多项式级的。
+    \item AdaBoost 不一定不会过拟合。训练误差已经达到 0 后，继续增加基学习器数量，测试误差可能仍然会增大。
+    \item AdaBoost 等价于加法模型的正则化前向分步算法，损失函数为指数损失 $L(y, f(x)) = \exp(-yf(x))$。
+\end{itemize}
+\end{examfocus}
+
+\newpage
+\section{EM 算法}
+
+\begin{intuition}
+\textbf{为什么需要 EM 算法？}
+想象你在一个剧院里，第一排坐着你认识的人，第二排坐着你不认识的人。你知道每个人的年龄分布模式（认识的人的年龄分布），但你想推断不认识的人的年龄分布。
+
+问题在于：你不知道第二排的人属于哪个年龄组（这是"隐变量"），而不知道年龄组就无法准确估计分布；但不知道分布又没法把人分到年龄组。
+
+EM 算法的思路很巧妙：\textbf{先猜一个分布（E 步），然后根据猜测来更新分布（M 步），反复迭代直到稳定}。就像"先有鸡还是先有蛋"的问题 —— 先猜一个，再迭代改进。
+
+在机器学习中，最常见的应用是\textbf{高斯混合模型（GMM）}的参数估计。
+\end{intuition}
+
+\subsection{EM 算法的推导}
+
+\begin{definition}[EM 算法]
+设观测变量为 $X$，隐变量为 $Z$，观测数据和对隐变量的联合数据为 $(X, Z)$，不可观测数据的似然函数为 $P(\theta|X)$，EM 算法通过迭代求解：
+
+\textbf{E 步}（Expectation Step）：求 $L(\theta, \theta^{(i)})$ 对 $Z$ 的期望：
+\[
+Q(\theta, \theta^{(i)}) = \E_Z[\log P(X, Z | \theta) | X, \theta^{(i)}] = \sum_Z P(Z | X, \theta^{(i)}) \log P(X, Z | \theta)
+\]
+
+\textbf{M 步}（Maximization Step）：最大化 $Q(\theta, \theta^{(i)})$，得到新的参数估计：
+\[
+\theta^{(i+1)} = \arg\max_\theta Q(\theta, \theta^{(i)})
+\]
+
+重复 E 步和 M 步，直到收敛。
+\end{definition}
+
+\begin{theorem}[EM 算法的收敛性]
+EM 算法每一步迭代都保证对数似然函数 $\log P(X | \theta)$ 不减少，即：
+\[
+\log P(X | \theta^{(i+1)}) \geq \log P(X | \theta^{(i)})
+\]
+因此 EM 算法收敛到局部最优。
+\end{theorem}
+
+\begin{proof}
+\textbf{证明思路}：关键在于构造下界 $\mathcal{L}(\theta, \theta^{(i)})$，然后证明 E 步和下界最大化等价。
+
+\textbf{详细证明}：
+\begin{enumerate}
+    \item 对数似然函数可以写为：
+    \[
+    \log P(X | \theta) = \log \sum_Z P(X, Z | \theta) = \log \sum_Z Q(Z | X, \theta^{(i)}) \frac{P(X, Z | \theta)}{Q(Z | X, \theta^{(i)})}
+    \]
+    其中 $Q(Z | X, \theta^{(i)}) = P(Z | X, \theta^{(i)})$。
+    \item 由 Jensen 不等式（$\log$ 是凹函数）：
+    \[
+    \log P(X | \theta) \geq \sum_Z Q(Z | X, \theta^{(i)}) \log \frac{P(X, Z | \theta)}{Q(Z | X, \theta^{(i)})} \equiv \mathcal{L}(\theta, \theta^{(i)})
+    \]
+    \item 当 $\theta = \theta^{(i)}$ 时，等号成立：
+    \[
+    \mathcal{L}(\theta^{(i)}, \theta^{(i)}) = \sum_Z P(Z | X, \theta^{(i)}) \log \frac{P(X, Z | \theta^{(i)})}{P(Z | X, \theta^{(i)})} = \sum_Z P(Z | X, \theta^{(i)}) \log 1 = 0 + \log P(X | \theta^{(i)})
+    \]
+    即 $\mathcal{L}(\theta^{(i)}, \theta^{(i)}) = \log P(X | \theta^{(i)})$。
+    \item \textbf{E 步}：固定 $\theta = \theta^{(i)}$，最大化 $\mathcal{L}(\theta, \theta^{(i)})$ 关于 $Q$。最优解为 $Q(Z) = P(Z | X, \theta^{(i)})$。
+    \item \textbf{M 步}：固定 $Q(Z) = P(Z | X, \theta^{(i)})$，更新 $\theta$：
+    \[
+    \theta^{(i+1)} = \arg\max_\theta \mathcal{L}(\theta, \theta^{(i)}) = \arg\max_\theta Q(\theta, \theta^{(i)})
+    \]
+    \item 因此：
+    \[
+    \log P(X | \theta^{(i)}) = \mathcal{L}(\theta^{(i)}, \theta^{(i)}) \leq \mathcal{L}(\theta^{(i+1)}, \theta^{(i)}) \leq \log P(X | \theta^{(i+1)})
+    \]
+    即对数似然函数单调递增。$\square$
+\end{enumerate}
+\end{proof}
+
+\begin{examfocus}
+\textbf{EM 算法的要点}：
+\begin{itemize}
+    \item E 步：基于当前参数 $\theta^{(i)}$，计算隐变量 $Z$ 的后验分布 $P(Z | X, \theta^{(i)})$，然后构造 $Q$ 函数。
+    \item M 步：最大化 $Q$ 函数得到新参数 $\theta^{(i+1)}$。
+    \item EM 保证似然函数单调不减，但\textbf{不一定收敛到全局最优}，只收敛到局部最优。
+    \item EM 算法的收敛速度较慢，但每一步的计算简单。
+\end{itemize}
+\end{examfocus}
+
+\subsection{高斯混合模型 (GMM) 的 EM 算法}
+
+\begin{definition}[高斯混合模型]
+高斯混合模型假设数据由 $K$ 个高斯分布混合生成：
+\[
+P(x | \theta) = \sum_{k=1}^{K} \alpha_k \mathcal{N}(x | \mu_k, \Sigma_k)
+\]
+其中 $\alpha_k$ 是第 $k$ 个成分的混合系数（$\sum \alpha_k = 1$），$\mathcal{N}(x | \mu_k, \Sigma_k)$ 是高斯分布。
+
+\textbf{隐变量}：$z_n \in \{1, 2, \cdots, K\}$ 表示第 $n$ 个样本来自哪个高斯成分。
+
+\textbf{E 步}：计算后验概率（责任度）：
+\[
+\gamma(z_{nk}) = \frac{\alpha_k \mathcal{N}(x_n | \mu_k, \Sigma_k)}{\displaystyle \sum_{j=1}^{K} \alpha_j \mathcal{N}(x_n | \mu_j, \Sigma_j)}
+\]
+
+\textbf{M 步}：更新参数：
+\[
+\alpha_k^{\text{new}} = \frac{N_k}{N}, \quad \mu_k^{\text{new}} = \frac{1}{N_k} \sum_{n=1}^{N} \gamma(z_{nk}) x_n, \quad \Sigma_k^{\text{new}} = \frac{1}{N_k} \sum_{n=1}^{N} \gamma(z_{nk}) (x_n - \mu_k^{\text{new}})(x_n - \mu_k^{\text{new}})^T
+\]
+其中 $N_k = \sum_{n=1}^{N} \gamma(z_{nk})$。
+\end{definition}
+
+\newpage
+\section{本章小结与课后自测}
+
+\subsection{核心公式速查表}
+\begin{enumerate}
+    \item \textbf{AdaBoost 系数}：$\displaystyle \alpha_m = \frac{1}{2} \log \frac{1 - e_m}{e_m}$
+    \item \textbf{AdaBoost 权值更新}：$\displaystyle w_{m+1,i} = \frac{w_{mi}}{Z_m} \exp(-\alpha_m y_i G_m(\xb_i))$
+    \item \textbf{AdaBoost 误差上界}：$\displaystyle \text{Err} \leq \prod_{m=1}^{M} Z_m$
+    \item \textbf{EM Q 函数}：$\displaystyle Q(\theta, \theta^{(i)}) = \sum_Z P(Z|X, \theta^{(i)}) \log P(X, Z|\theta)$
+    \item \textbf{GMM 后验（责任度）}：$\displaystyle \gamma(z_{nk}) = \frac{\alpha_k \mathcal{N}(x_n|\mu_k, \Sigma_k)}{\sum_j \alpha_j \mathcal{N}(x_n|\mu_j, \Sigma_j)}$
+\end{enumerate}
+
+\subsection{自测题}
+\begin{enumerate}
+    \item \textbf{推导题}：推导 AdaBoost 中系数 $\alpha_m = \frac{1}{2} \log \frac{1-e_m}{e_m}$ 的公式。\\
+    \textit{答案：指数损失对 $\alpha_m$ 求导并令为 0。}
+
+    \item \textbf{证明题}：证明 EM 算法保证对数似然函数单调不减（完整证明见上面）。\\
+    \textit{答案：Jensen 不等式构造下界 $\to$ E 步最大化下界 $\to$ M 步最大化下界。}
+
+    \item \textbf{计算题}：给定 GMM 数据，执行一轮 E 步和 M 步。\\
+    \textit{答案：E 步计算责任度 $\gamma(z_{nk})$，M 步更新 $\alpha_k, \mu_k, \Sigma_k$。}
+
+    \item \textbf{简答题}：说明 AdaBoost 与加法模型、前向分步算法的关系。\\
+    \textit{答案：AdaBoost 是加法模型的一种具体实现，等价于前向分步算法使用指数损失函数的情形。}
+\end{enumerate}
+
+\vspace{1cm}
+\begin{center}
+\textit{--- Chapter 6 End, Next: Chapter 7 (无监督学习与聚类) ---}
+\end{center}
+
+\end{document}

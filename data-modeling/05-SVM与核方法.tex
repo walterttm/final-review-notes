@@ -1,0 +1,393 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+% 基础宏包
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+% 定理环境设置
+\newtheorem{definition}{定义}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}{引理}[section]
+\newtheorem{corollary}{推论}[section]
+\newtheorem{example}{例子}[section]
+\newtheorem{remark}{注记}[section]
+
+% 自定义颜色框环境
+\newtcolorbox{intuition}{
+    colback=blue!5!white,
+    colframe=blue!75!black,
+    fonttitle=\bfseries,
+    title=【通俗理解与概念由来】,
+    breakable
+}
+
+\newtcolorbox{proofidea}{
+    colback=green!5!white,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    title=【证明思路与细节剖析】,
+    breakable
+}
+
+\newtcolorbox{checklist}{
+    colback=red!5!white,
+    colframe=red!75!black,
+    fonttitle=\bfseries,
+    title=【写作与排版 Checklist】
+}
+
+\newtcolorbox{algobox}{
+    colback=gray!3!white,
+    colframe=gray!75!black,
+    fonttitle=\bfseries,
+    title=算法,
+    breakable
+}
+
+\newcommand{\algorithmname}[1]{\begin{center}\textbf{#1}\end{center}}
+
+\newtcolorbox{examfocus}{
+    colback=orange!5!white,
+    colframe=orange!80!black,
+    fonttitle=\bfseries,
+    title=【考试重点与避坑指南】,
+    breakable
+}
+
+% 数学符号简写
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\Y}{\mathcal{Y}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\Lc}{\mathcal{L}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\thetah}{\hat{\theta}}
+\newcommand{\xb}{\boldsymbol{x}}
+\newcommand{\wb}{\boldsymbol{w}}
+\newcommand{\yb}{\boldsymbol{y}}
+\newcommand{\zb}{\boldsymbol{z}}
+\newcommand{\bz}{\boldsymbol{z}}
+
+\title{\textbf{数据建模与分析 讲义：第五章}\\ \large SVM与核方法}
+\author{基于李航《统计学习方法》第二版}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{checklist}
+\textbf{本章写作自检清单：}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{符号一致性}：权值 $\wb$，偏置 $b$，拉格朗日乘子 $\alpha_i \geq 0$，核函数 $K(\xb_i, \xb_j)$。
+    \item \textbf{大括号闭合}：严禁在自定义宏或 tcolorbox 参数中出现未匹配的 \texttt{\}}。
+    \item \textbf{枚举环境规范}：所有列表使用 \texttt{enumerate} 或 \texttt{itemize}。
+\end{enumerate}
+\end{checklist}
+
+\tableofcontents
+\newpage
+
+\section{线性可分支持向量机 (硬间隔)}
+
+\begin{intuition}
+\textbf{为什么需要 SVM？}
+感知机也能分类线性可分数据，但它找的是\textbf{任意一条}能把数据分开的超平面。而 SVM 找的是\textbf{最好的那条} —— 离超平面最近的点到超平面的距离（间隔）最大的那条。
+
+想象一条马路要把两类人分开。感知机随便画了一条能分开的线，但 SVM 要找的是\textbf{最宽的那条马路}。为什么？因为马路越宽，分类器对噪声和新数据的鲁棒性越强。这条"最宽马路"的中心线就是\textbf{最大间隔超平面}。
+\end{intuition}
+
+\subsection{间隔最大化原理}
+
+\begin{definition}[函数间隔与几何间隔]
+设超平面为 $(\wb, b)$，样本点 $(\xb_i, y_i)$。
+
+\textbf{函数间隔}（Functional Margin）：
+\[
+\hat{\gamma}_i = y_i(\wb \cdot \xb_i + b)
+\]
+
+\textbf{几何间隔}（Geometric Margin）：
+\[
+\gamma_i = \frac{y_i(\wb \cdot \xb_i + b)}{\|\wb\|}
+\]
+
+整个数据集的间隔为 $\hat{\gamma} = \min_i \hat{\gamma}_i$，$\gamma = \min_i \gamma_i$。
+
+几何间隔是函数间隔除以 $\|\wb\|$，表示点到超平面的\textbf{实际欧氏距离}。
+\end{definition}
+
+\begin{theorem}[最大间隔超平面]
+求最大几何间隔等价于求解以下最优化问题：
+\[
+\begin{aligned}
+\min_{\wb, b} \quad & \frac{1}{2} \|\wb\|^2 \\
+\text{s.t.} \quad & y_i(\wb \cdot \xb_i + b) \geq 1, \quad i = 1, 2, \cdots, N
+\end{aligned}
+\]
+\end{theorem}
+
+\begin{proofidea}
+\textbf{推导思路}：
+\begin{enumerate}
+    \item 我们希望最大化几何间隔 $\gamma = \min_i \frac{y_i(\wb \cdot \xb_i + b)}{\|\wb\|}$。
+    \item 函数间隔可以任意缩放（乘以任意正常数 $c$，$\wb$ 和 $b$ 同乘 $c$，间隔不变），所以我们不妨设 $\min_i y_i(\wb \cdot \xb_i + b) = 1$。
+    \item 在这个约束下，最大化 $\gamma = \frac{1}{\|\wb\|}$ 等价于最小化 $\|\wb\|$，即等价于最小化 $\frac{1}{2}\|\wb\|^2$（加 $\frac{1}{2}$ 是为了求导方便）。
+    \item 约束 $y_i(\wb \cdot \xb_i + b) \geq 1$ 保证所有样本被正确分类且间隔至少为 1。$\square$
+\end{enumerate}
+\end{proofidea}
+
+\subsection{对偶问题}
+
+\begin{theorem}[拉格朗日对偶问题]
+引入拉格朗日乘子 $\alpha_i \geq 0$，$i = 1, 2, \cdots, N$，构造拉格朗日函数：
+\[
+L(\wb, b, \alpha) = \frac{1}{2} \|\wb\|^2 - \sum_{i=1}^{N} \alpha_i [y_i(\wb \cdot \xb_i + b) - 1]
+\]
+
+原始问题的对偶问题为：
+\[
+\max_{\alpha} \min_{\wb, b} L(\wb, b, \alpha)
+\]
+
+\textbf{求解步骤}：
+\begin{enumerate}
+    \item 对 $\wb$ 求偏导并令其为 0：
+    \[
+    \frac{\partial L}{\partial \wb} = \wb - \sum_{i=1}^{N} \alpha_i y_i \xb_i = 0 \implies \wb = \sum_{i=1}^{N} \alpha_i y_i \xb_i
+    \]
+    \item 对 $b$ 求偏导并令其为 0：
+    \[
+    \frac{\partial L}{\partial b} = -\sum_{i=1}^{N} \alpha_i y_i = 0 \implies \sum_{i=1}^{N} \alpha_i y_i = 0
+    \]
+    \item 将 $\wb$ 代回拉格朗日函数，得到对偶问题：
+    \[
+    \begin{aligned}
+    \max_{\alpha} \quad & \sum_{i=1}^{N} \alpha_i - \frac{1}{2} \sum_{i=1}^{N} \sum_{j=1}^{N} \alpha_i \alpha_j y_i y_j (\xb_i \cdot \xb_j) \\
+    \text{s.t.} \quad & \alpha_i \geq 0, \quad i = 1, 2, \cdots, N \\
+    & \sum_{i=1}^{N} \alpha_i y_i = 0
+    \end{aligned}
+    \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proofidea}
+\textbf{为什么要求对偶问题？}
+\begin{enumerate}
+    \item 原始问题变量是 $\wb \in \R^n$ 和 $b \in \R$，对偶问题变量是 $\alpha \in \R^N$。当 $n \gg N$ 时，对偶问题维度更低。
+    \item 对偶问题中只涉及 $\xb_i \cdot \xb_j$，这为核技巧埋下了伏笔。
+    \item 对偶问题是\textbf{凸二次规划问题}，有现成的高效求解器。
+\end{enumerate}
+\end{proofidea}
+
+\begin{theorem}[KKT 条件]
+最优解 $(\wb^*, b^*, \alpha^*)$ 满足 Karush-Kuhn-Tucker (KKT) 条件：
+\begin{enumerate}
+    \item $\displaystyle \frac{\partial L}{\partial \wb} = 0 \implies \wb^* = \sum_{i=1}^{N} \alpha_i^* y_i \xb_i$
+    \item $\displaystyle \frac{\partial L}{\partial b} = 0 \implies \sum_{i=1}^{N} \alpha_i^* y_i = 0$
+    \item $\alpha_i^* \geq 0$
+    \item $y_i(\wb^* \cdot \xb_i + b^*) - 1 \geq 0$
+    \item $\alpha_i^*[y_i(\wb^* \cdot \xb_i + b^*) - 1] = 0$（互补松弛条件）
+\end{enumerate}
+\end{theorem}
+
+\begin{examfocus}
+\textbf{KKT 条件的核心含义}：
+\begin{itemize}
+    \item 互补松弛条件 $\alpha_i^*[y_i(\wb^* \cdot \xb_i + b^*) - 1] = 0$ 意味着：要么 $\alpha_i^* = 0$，要么 $y_i(\wb^* \cdot \xb_i + b^*) = 1$。
+    \item 当 $\alpha_i^* > 0$ 时，样本点满足 $y_i(\wb^* \cdot \xb_i + b^*) = 1$，即该点在间隔边界上，称为\textbf{支持向量}（Support Vector）。
+    \item 当 $\alpha_i^* = 0$ 时，该样本点对分类没有贡献。
+    \item \textbf{关键性质}：最终模型只依赖于支持向量！
+\end{itemize}
+\end{examfocus}
+
+\subsection{支持向量与决策函数}
+
+\begin{theorem}[支持向量机的决策函数]
+求解对偶问题得到最优解 $\alpha^* = (\alpha_1^*, \alpha_2^*, \cdots, \alpha_N^*)^T$。
+
+选择 $\alpha^*$ 的一个正分量 $0 < \alpha_j^* < C$（软间隔情形）或 $0 < \alpha_j^*$（硬间隔情形），计算：
+\[
+b^* = y_j - \sum_{i=1}^{N} \alpha_i^* y_i (\xb_i \cdot \xb_j)
+\]
+
+最终决策函数为：
+\[
+f(\xb) = \text{sign}\left(\sum_{i=1}^{N} \alpha_i^* y_i (\xb_i \cdot \xb) + b^*\right)
+\]
+\end{theorem}
+
+\begin{proofidea}
+\textbf{为什么只用支持向量？}
+\[
+f(\xb) = \text{sign}\left(\sum_{i \in SV} \alpha_i^* y_i (\xb_i \cdot \xb) + b^*\right)
+\]
+其中 $SV = \{i \mid \alpha_i^* > 0\}$ 是支持向量的集合。大多数 $\alpha_i^* = 0$，对应的样本不参与预测。
+\end{proofidea}
+
+\newpage
+\section{线性支持向量机 (软间隔)}
+
+\begin{intuition}
+\textbf{现实中的数据从来不是完美线性可分的}。总有一些噪声点或者异常值。软间隔 SVM 允许一些样本"越界"（被误分类或在间隔内），但要对这种"违规"付出代价。
+
+这就像一个宽容的老师：允许学生偶尔犯错，但每次犯错都要扣分。参数 $C$ 控制"扣分有多狠" —— $C$ 大则不容忍错误，$C$ 小则更宽容。
+\end{intuition}
+
+\begin{definition}[软间隔 SVM 的原始问题]
+\begin{equation}
+\begin{aligned}
+\min_{\wb, b, \xi} \quad & \frac{1}{2} \|\wb\|^2 + C \sum_{i=1}^{N} \xi_i \\
+\text{s.t.} \quad & y_i(\wb \cdot \xb_i + b) \geq 1 - \xi_i, \quad i = 1, 2, \cdots, N \\
+& \xi_i \geq 0, \quad i = 1, 2, \cdots, N
+\end{aligned}
+\end{equation}
+其中 $\xi_i \geq 0$ 为\textbf{松弛变量}，$C > 0$ 为惩罚参数。
+\end{definition}
+
+\begin{theorem}[软间隔 SVM 的对偶问题]
+拉格朗日函数：
+\[
+L(\wb, b, \xi, \alpha, \mu) = \frac{1}{2} \|\wb\|^2 + C \sum_{i=1}^{N} \xi_i - \sum_{i=1}^{N} \alpha_i [y_i(\wb \cdot \xb_i + b) - 1 + \xi_i] - \sum_{i=1}^{N} \mu_i \xi_i
+\]
+
+对偶问题（与硬间隔完全相同）：
+\begin{equation}
+\begin{aligned}
+\max_{\alpha} \quad & \sum_{i=1}^{N} \alpha_i - \frac{1}{2} \sum_{i=1}^{N} \sum_{j=1}^{N} \alpha_i \alpha_j y_i y_j (\xb_i \cdot \xb_j) \\
+\text{s.t.} \quad & \sum_{i=1}^{N} \alpha_i y_i = 0 \\
+& 0 \leq \alpha_i \leq C, \quad i = 1, 2, \cdots, N
+\end{aligned}
+\end{equation}
+\end{theorem}
+
+\begin{examfocus}
+\textbf{硬间隔 vs 软间隔 SVM 的 KKT 条件对比}：
+\begin{itemize}
+    \item 硬间隔：$\alpha_i^* \geq 0$，对偶变量无上限。
+    \item 软间隔：$0 \leq \alpha_i^* \leq C$，对偶变量有上界 $C$。
+    \item $\alpha_i^* = 0$：样本不在间隔内也不被误分类（正确分类，远离边界）。
+    \item $0 < \alpha_i^* < C$：样本恰好在间隔边界上（支持向量）。
+    \item $\alpha_i^* = C$：样本在间隔内或被误分类（边界支持向量）。
+    \item $\alpha_i^* > C$：不可能，因为 $\alpha_i^* \leq C$。
+\end{itemize}
+\end{examfocus}
+
+\newpage
+\section{非线性支持向量机与核函数}
+
+\begin{intuition}
+\textbf{核技巧（Kernel Trick）的直觉}：
+有些数据在原始的低维空间里线性不可分（比如 XOR 问题），但如果我们把数据投影到高维空间，它们可能就线性可分了。
+
+核技巧的精妙之处在于：我们\textbf{不需要显式地计算高维映射} $\phi(\xb)$，只需要定义一个核函数 $K(\xb_i, \xb_j) = \phi(\xb_i) \cdot \phi(\xb_j)$，在对偶问题中直接替换内积即可。
+
+这就像你不需要亲自爬上山顶就能看到远处的风景 —— 核函数就是你的"电梯"，直接把你送到高处。
+\end{intuition}
+
+\newcommand{\Hilb}{{\mathcal H}}
+
+\begin{definition}[核函数]
+设 $\X$ 为输入空间，$\Hilb$ 为希尔伯特空间（特征空间），如果对于任意的 $\xb, \bz \in \X$，核函数 $K(\xb, \bz)$ 满足：
+\[
+K(\xb, \bz) = \langle \phi(\xb), \phi(\bz) \rangle_{\Hilb}
+\]
+其中 $\phi: \X \to \Hilb$ 为映射函数，则称 $K(\xb, \bz)$ 为核函数。
+\end{definition}
+
+\begin{theorem}[常见核函数]
+\begin{enumerate}
+    \item \textbf{多项式核}（Polynomial Kernel）：
+    \[
+    K(\xb_i, \xb_j) = (\xb_i \cdot \xb_j + 1)^d
+    \]
+    对应 $d$ 阶多项式特征映射。
+
+    \item \textbf{高斯径向基核}（RBF Kernel）：
+    \[
+    K(\xb_i, \xb_j) = \exp\left(-\frac{\|\xb_i - \xb_j\|^2}{2\sigma^2}\right) = \exp(-\gamma \|\xb_i - \xb_j\|^2)
+    \]
+    其中 $\gamma = \frac{1}{2\sigma^2}$。RBF 核将数据映射到\textbf{无穷维}特征空间，是最常用的核函数。
+
+    \item \textbf{Sigmoid 核}：
+    \[
+    K(\xb_i, \xb_j) = \tanh(\nu \xb_i \cdot \xb_j + c)
+    \]
+\end{enumerate}
+\end{theorem}
+
+\begin{algobox}
+\algorithmname{线性可分支持向量机学习算法}
+\begin{enumerate}[label=\arabic*.]
+    \item 构造并求解对偶最优化问题：
+    \[
+    \begin{array}{cl}
+    \displaystyle \min_{\alpha} & \displaystyle \frac{1}{2} \sum_{i=1}^{N} \sum_{j=1}^{N} \alpha_i \alpha_j y_i y_j (\xb_i \cdot \xb_j) - \sum_{i=1}^{N} \alpha_i \\
+    \text{s.t.} & \displaystyle \sum_{i=1}^{N} \alpha_i y_i = 0 \\
+    & \alpha_i \geq 0, \quad i = 1, 2, \cdots, N
+    \end{array}
+    \]
+    求得最优解 $\alpha^* = (\alpha_1^*, \alpha_2^*, \cdots, \alpha_N^*)^T$。
+    \item 计算 $\wb^* = \sum_{i=1}^{N} \alpha_i^* y_i \xb_i$。
+    \item 选择 $\alpha^*$ 的一个分量 $0 < \alpha_j^* < C$，计算 $b^* = y_j - \sum_{i=1}^{N} \alpha_i^* y_i (\xb_i \cdot \xb_j)$。
+    \item 分离超平面：$\wb^* \cdot \xb + b^* = 0$；分类决策函数：
+    \[
+    f(\xb) = \text{sign}\left(\sum_{i=1}^{N} \alpha_i^* y_i (\xb_i \cdot \xb) + b^*\right)
+    \]
+\end{enumerate}
+\end{algobox}
+
+\begin{examfocus}
+\textbf{SMO 算法要点}（Sequential Minimal Optimization）：
+\begin{itemize}
+    \item SMO 每次选择两个 $\alpha$ 进行优化，固定其余变量，将二维子问题解析求解。
+    \item 两个 $\alpha$ 满足约束 $\alpha_i y_i + \alpha_j y_j = \text{constant}$，因此只有一个自由变量。
+    \item 二维子问题有闭式解，无需数值优化器。
+    \item 启发式选择策略：外层循环选择违反 KKT 条件最严重的样本，内层循环选择使步长最大的配对样本。
+\end{itemize}
+\end{examfocus}
+
+\newpage
+\section{本章小结与课后自测}
+
+\subsection{核心公式速查表}
+\begin{enumerate}
+    \item \textbf{原始问题}：$\displaystyle \min_{\wb,b} \frac{1}{2}\|\wb\|^2, \quad \text{s.t. } y_i(\wb \cdot \xb_i + b) \geq 1$
+    \item \textbf{对偶问题}：$\displaystyle \max_\alpha \sum_i \alpha_i - \frac{1}{2}\sum_{i,j} \alpha_i\alpha_j y_i y_j (\xb_i \cdot \xb_j)$
+    \item \textbf{KKT 条件}：$\alpha_i^*[y_i(\wb^* \cdot \xb_i + b^*) - 1] = 0$
+    \item \textbf{决策函数}：$\displaystyle f(\xb) = \text{sign}\left(\sum_i \alpha_i^* y_i (\xb_i \cdot \xb) + b^*\right)$
+    \item \textbf{RBF 核}：$K(\xb_i, \xb_j) = \exp(-\gamma \|\xb_i - \xb_j\|^2)$
+\end{enumerate}
+
+\subsection{自测题}
+\begin{enumerate}
+    \item \textbf{推导题}：从原始问题推导对偶问题（硬间隔 SVM）。\\
+    \textit{答案：构造拉格朗日函数 $\to$ 对 $\wb, b$ 求偏导 $\to$ 代回消去 $\wb, b$ $\to$ 得到对偶问题。}
+
+    \item \textbf{证明题}：证明 KKT 互补松弛条件意味着只有支持向量对最终模型有贡献。\\
+    \textit{答案：$\alpha_i^* > 0 \implies y_i(\wb^* \cdot \xb_i + b^*) = 1$，这些点就是支持向量。$\alpha_i^* = 0$ 的项在决策函数中消失。}
+
+    \item \textbf{计算题}：给定线性可分数据，手动求解 SVM 对偶问题，找出支持向量，计算 $\wb^*$ 和 $b^*$。\\
+    \textit{答案：对偶问题是 QP 问题，可以用拉格朗日乘子法手算小规模问题。}
+
+    \item \textbf{简答题}：解释核技巧为什么有效？RBF 核为什么能将数据映射到无穷维空间？\\
+    \textit{答案：RBF 核的 Taylor 展开包含所有阶的多项式项，等价于无穷维特征映射。}
+\end{enumerate}
+
+\vspace{1cm}
+\begin{center}
+\textit{--- Chapter 5 End, Next: Chapter 6 (AdaBoost与EM算法) ---}
+\end{center}
+
+\end{document}

@@ -1,0 +1,152 @@
+% ==========================================
+% 【LATEX 写作 CHECKLIST - 防报错必看】
+% 1. Bug 1 检查：结尾避免出现 "}}"，仔细核对每一个环境(document, theorem, enumerate等)的闭合。
+% 2. Issue 3 检查：带编号的列表严格使用 \begin{enumerate}...\end{enumerate}，不带编号的用 itemize。
+% 3. 数学公式检查：确保所有数学符号都在 $ ... $ 或 \[ ... \] 环境中。
+% ==========================================
+
+\documentclass[12pt, a4paper]{article}
+\usepackage{ctex}
+\usepackage{amsmath, amsthm, amssymb}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{enumitem}
+
+% 页面设置
+\geometry{left=2.5cm, right=2.5cm, top=2.5cm, bottom=2.5cm}
+
+% 定义定理环境
+\newtheorem{definition}{\large\bfseries 定义}[section]
+\newtheorem{theorem}{\large\bfseries 定理}[section]
+\newtheorem{lemma}{\large\bfseries 引理}[section]
+\newtheorem{corollary}{\large\bfseries 推论}[section]
+\newtheorem*{remark}{\large\bfseries 通俗解释与思路分析}
+
+% 自定义命令
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\dd}{\mathrm{d}}
+
+\begin{document}
+
+\title{\textbf{数学分析 II 备考指南\\(基于陈纪修《数学分析》第三版)}}
+\author{第 4 讲：反常积分 (第 8 章)}
+\date{春季第 4 周}
+\maketitle
+\tableofcontents
+\newpage
+
+\section{反常积分的概念 (8.1)}
+
+\subsection*{\textcolor{blue}{第一部分：零基础通俗解释 (打破边界的积分)}}
+
+在上一章，我们学定积分 $\int_a^b f(x)\dd x$ 时，有两大死规矩（铁律）：
+1. 积分区间 $[a,b]$ 必须是\textbf{有限}的（不能从 1 积到无穷大）。
+2. 函数 $f(x)$ 必须是\textbf{有界}的（不能跑到天上去）。
+
+但现实世界往往不这么完美。比如：我们要算一架飞机从现在飞到“无穷远的未来”所做的总功；或者一个引力场在中心点（奇点，比如黑洞）处的势能变化。
+当积分区间变成无穷大，或者函数在某个点“爆炸”（趋于无穷）时，普通的定积分就失效了。
+这时候，我们需要给积分打个“补丁”——\textbf{利用极限，把不合法的边界一点点逼近}，看看它能不能收敛到一个确定的值。这就是“反常积分”（也叫广义积分）。
+
+\subsection*{\textcolor{blue}{第二部分：严谨数学语言与思路推导}}
+
+\begin{remark}[反常积分分类与核心逻辑]
+反常积分只有两种病态：
+\begin{enumerate}
+    \item \textbf{无穷限反常积分}：区间无限长。
+    \item \textbf{无界函数的反常积分（瑕积分）}：函数在某一点附近趋于无穷大。
+\end{enumerate}
+\textbf{核心思路全是一招：} 找一个正常的点 $A$ 代替那个“病态边界”，算出一个普通的定积分，然后再让 $A$ 跑向病态边界，看看极限存不存在！
+\end{remark}
+
+\begin{definition}[无穷限的反常积分]
+设函数 $f(x)$ 在 $[a, +\infty)$ 上有定义，且对于任意 $A > a$，$f(x)$ 在 $[a, A]$ 上可积。
+如果极限 $\lim_{A \to +\infty} \int_a^A f(x) \dd x$ 存在且等于 $I$，则称反常积分 $\int_a^{+\infty} f(x) \dd x$ \textbf{收敛}于 $I$。
+若极限不存在，则称该反常积分\textbf{发散}。
+\end{definition}
+
+\begin{definition}[无界函数的反常积分 (瑕积分)]
+设函数 $f(x)$ 在 $(a, b]$ 上有定义，但在点 $a$ 的右邻域内无界（$a$ 称为\textbf{瑕点}或奇点）。
+如果对于任意 $\varepsilon > 0$，$f(x)$ 在 $[a+\varepsilon, b]$ 上可积，且极限：
+$$ \lim_{\varepsilon \to 0^+} \int_{a+\varepsilon}^b f(x) \dd x $$
+存在，则称无界函数的反常积分 $\int_a^b f(x) \dd x$ 收敛。
+\end{definition}
+
+\begin{remark}[易错点提示]
+判断瑕点时一定要细心！比如 $\int_{-1}^1 \frac{1}{x^2} \dd x$。
+$x=0$ 是它的瑕点。这个积分不能直接套用牛顿-莱布尼茨公式算出 $-2$。它必须拆开成 $\int_{-1}^0$ 和 $\int_0^1$ 两段分别算极限，结果会发现它发散到正无穷！
+\end{remark}
+
+\newpage
+\section{反常积分收敛性判别法 (8.2)}
+
+\subsection*{\textcolor{blue}{第一部分：零基础通俗解释 (估摸一下它收不收敛)}}
+
+刚才说了，如果要把 $\varepsilon$ 每次都代进去算极限，太痛苦了（尤其是那些根本积不出原函数的式子，比如 $\int \frac{\sin x}{x} \dd x$）。
+那怎么办？\textbf{不精确计算，只做比较！}
+回忆一下高中做过的“比大小”题目：如果有个更简单的式子（比如 $\frac{1}{x^2}$）我们已经知道它收敛，而我们能证明当前这个复杂的函数比 $\frac{1}{x^2}$ 跑得还要快（趋于 0 更快），那它肯定也收敛！
+这就是所谓的“比较判别法”和“极限判别法”。
+
+\subsection*{\textcolor{blue}{第二部分：严谨数学语言与思路推导}}
+
+\begin{theorem}[比较判别法]
+设函数 $f(x)$ 和 $g(x)$ 在 $[a, +\infty)$ 上连续且非负，且 $0 \le f(x) \le g(x)$。
+\begin{enumerate}
+    \item 如果“大的” $\int_a^{+\infty} g(x) \dd x$ 收敛，则“小的” $\int_a^{+\infty} f(x) \dd x$ 也收敛。（大收则小收）
+    \item 如果“小的” $\int_a^{+\infty} f(x) \dd x$ 发散，则“大的” $\int_a^{+\infty} g(x) \dd x$ 也发散。（小发则大发）
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}[比较法的自然推广 -- 极限判别法（最常用！）]
+在实际做题时，很少刚好遇到 $f(x) \le g(x)$ 这种纯不等式。我们更习惯看“它们趋于 0 的速度倍数关系”。
+\textbf{思路：} 找一个我们底裤级别的参照物 $\frac{1}{x^p}$ （我们早已证明：当 $p > 1$ 时 $\int_1^{+\infty} \frac{1}{x^p} \dd x$ 收敛，当 $p \le 1$ 时发散）。
+\end{remark}
+
+\begin{theorem}[Cauchy 判别法 (极限形式)]
+设 $f(x)$ 在 $[a, +\infty)$ 上非负连续。如果存在 $p > 1$，使得 $\lim_{x \to +\infty} x^p f(x) = A$ 存在，那么：
+\begin{enumerate}
+    \item 如果 $0 < A < +\infty$（即 $f(x)$ 和 $\frac{1}{x^p}$ 同阶），则 $\int_a^{+\infty} f(x) \dd x$ \textbf{收敛}。
+    \item 如果 $p \le 1$ 且 $0 < A \le +\infty$，则 $\int_a^{+\infty} f(x) \dd x$ \textbf{发散}。
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}[如何找 $p$？(实战秒杀技巧)]
+拿到一个题，比如 $\int_1^{+\infty} \frac{\sqrt{x}}{1+x^2} \dd x$。
+\begin{enumerate}
+    \item 看分母最高次：$x^2$。
+    \item 看分子最高次：$x^{1/2}$。
+    \item 常数可以忽略。整体相当于 $\frac{x^{1/2}}{x^2} = \frac{1}{x^{3/2}}$。
+    \item 因为指数 $p = \frac{3}{2} > 1$，所以它必定收敛！
+\end{enumerate}
+\textbf{陈纪修教材的逻辑严丝合缝：} 所谓 $p>1$，本质上就是要求当 $x \to \infty$ 时，函数逼近 0 的速度必须比 $\frac{1}{x}$ 快，否则无穷多个小矩形加起来就会“爆炸”。
+\end{remark}
+
+\begin{theorem}[绝对收敛与条件收敛]
+设函数 $f(x)$ 在 $[a, +\infty)$ 上连续（可能有正有负）。
+如果 $\int_a^{+\infty} |f(x)| \dd x$ 收敛，则称 $f(x)$ 的积分\textbf{绝对收敛}。
+如果 $\int_a^{+\infty} f(x) \dd x$ 收敛，但 $\int_a^{+\infty} |f(x)| \dd x$ 发散，则称其\textbf{条件收敛}。
+\end{theorem}
+
+\begin{remark}[ Abel 判别法与 Dirichlet 判别法 (针对非负函数)]
+绝对收敛是非常强的好现象。但如果函数是带震荡的（比如 $\int_1^{+\infty} \frac{\sin x}{x} \dd x$），它绝对不收敛（因为加绝对值后 $\int \frac{|\sin x|}{x}$ 发散），但原积分却可能收敛！这就需要 A 判别法和 D 判别法。
+\textbf{通俗理解：}
+\begin{itemize}
+    \item \textbf{Dirichlet 判别法：} 一个人在荡秋千（震荡，即 $\sin x$ 的积分有界），秋千的幅度还在不断衰减变小（$\frac{1}{x}$ 单调趋于 0），那么最终这个人一定会停下来（积分收敛）。
+    \item \textbf{Abel 判别法：} 一个人在按固定幅度荡秋千（积分有界），我们把他所在的这个坐标系的“能量”不断单调衰减（乘上一个单调有界的系数），最终他也会停下来。
+\end{itemize}
+\end{remark}
+
+\vspace{1cm}
+\hrule
+\vspace{0.5cm}
+\noindent\textbf{【本节课后作业预告与提示】(对应教材 8.1 - 8.2 节课后题)}\\
+针对你的作业：\\
+8.1：3, 4, 6；\\
+8.2：3, 5, 9。\\[0.2em]
+\textbf{做题核心提示：}
+\begin{enumerate}
+    \item \textbf{寻找“瑕点”的雷达：} 8.1的题目在于考定义。凡是看到分母为 0 的点、对数函数的真数为 0 的点，立刻警觉！必须将积分区间在瑕点处断开，分别取极限。
+    \item \textbf{8.2 级数判别法秒杀：} 遇到反常积分的判别题，第一反应永远是找分子分母的最高次幂，凑成 $\frac{1}{x^p}$，用柯西判别法。这招能解决 80\% 的作业题。
+    \item \textbf{震荡积分：} 遇到类似 $\int \sin(x^2) \dd x$ 这种题，果断使用分部积分，转化成另一项单调趋于 0 的结构，直接套用 Dirichlet 判别法。
+\end{enumerate}
+
+\end{document}

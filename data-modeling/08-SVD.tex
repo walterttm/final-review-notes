@@ -1,0 +1,271 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+% 基础宏包
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+% 定理环境设置
+\newtheorem{definition}{定义}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}{引理}[section]
+\newtheorem{corollary}{推论}[section]
+\newtheorem{example}{例子}[section]
+\newtheorem{remark}{注记}[section]
+
+% 自定义颜色框环境
+\newtcolorbox{intuition}{
+    colback=blue!5!white,
+    colframe=blue!75!black,
+    fonttitle=\bfseries,
+    title=【通俗理解与概念由来】,
+    breakable
+}
+
+\newtcolorbox{proofidea}{
+    colback=green!5!white,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    title=【证明思路与细节剖析】,
+    breakable
+}
+
+\newtcolorbox{checklist}{
+    colback=red!5!white,
+    colframe=red!75!black,
+    fonttitle=\bfseries,
+    title=【写作与排版 Checklist】
+}
+
+\newtcolorbox{algobox}{
+    colback=gray!3!white,
+    colframe=gray!75!black,
+    fonttitle=\bfseries,
+    title=算法,
+    breakable
+}
+
+\newcommand{\algorithmname}[1]{\begin{center}\textbf{#1}\end{center}}
+
+\newtcolorbox{examfocus}{
+    colback=orange!5!white,
+    colframe=orange!80!black,
+    fonttitle=\bfseries,
+    title=【考试重点与避坑指南】,
+    breakable
+}
+
+% 数学符号简写
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\Y}{\mathcal{Y}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\Lc}{\mathcal{L}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\thetah}{\hat{\theta}}
+\newcommand{\xb}{\boldsymbol{x}}
+\newcommand{\wb}{\boldsymbol{w}}
+\newcommand{\yb}{\boldsymbol{y}}
+
+\title{\textbf{数据建模与分析 讲义：第八章}\\ \large 奇异值分解 (SVD)}
+\author{基于李航《统计学习方法》第15章及课程扩展}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{checklist}
+\textbf{本章写作自检清单：}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{符号一致性}：矩阵用粗体大写 $\boldsymbol{A}$，奇异值 $\sigma_i$，左/右奇异向量 $\boldsymbol{u}_i, \boldsymbol{v}_i$。
+    \item \textbf{大括号闭合}：严禁在自定义宏或 tcolorbox 参数中出现未匹配的 \texttt{\}}。
+    \item \textbf{枚举环境规范}：所有列表使用 \texttt{enumerate} 或 \texttt{itemize}。
+\end{enumerate}
+\end{checklist}
+
+\tableofcontents
+\newpage
+
+\section{奇异值分解的定义}
+
+\begin{intuition}
+\textbf{为什么需要 SVD？}
+特征值分解只能对角化\textbf{方阵}（且要求矩阵可对角化）。但现实中的矩阵大多是矩形的 —— 比如一个 $m \times n$ 的用户-物品评分矩阵，$m$ 个用户 $n$ 个商品。
+
+SVD 的优雅之处在于：它对\textbf{任意矩阵}（不管是不是方阵，不管是不是对称）都能做"分解"。你可以把 SVD 理解为特征值分解的"超级升级版"。
+
+\textbf{几何直观}：任何线性变换都可以分解为三个步骤：(1) 旋转/反射 $\boldsymbol{V}^T$，(2) 在各坐标轴上伸缩 $\boldsymbol{\Sigma}$，(3) 再旋转/反射 $\boldsymbol{U}$。
+\end{intuition}
+
+\begin{definition}[奇异值分解 (SVD)]
+设 $\boldsymbol{A}$ 为 $m \times n$ 实矩阵，秩为 $r$。则存在分解：
+\[
+\boldsymbol{A} = \boldsymbol{U} \boldsymbol{\Sigma} \boldsymbol{V}^T
+\]
+其中：
+\begin{itemize}
+    \item $\boldsymbol{U}$ 是 $m \times m$ 的\textbf{正交矩阵}（$\boldsymbol{U}^T \boldsymbol{U} = \boldsymbol{I}_m$），其列向量 $\boldsymbol{u}_1, \boldsymbol{u}_2, \cdots, \boldsymbol{u}_m$ 称为\textbf{左奇异向量}。
+    \item $\boldsymbol{\Sigma}$ 是 $m \times n$ 的\textbf{对角矩阵}（广义对角阵），对角元 $\sigma_1 \geq \sigma_2 \geq \cdots \geq \sigma_r > 0$，$\sigma_{r+1} = \cdots = 0$，称为\textbf{奇异值}。
+    \item $\boldsymbol{V}$ 是 $n \times n$ 的\textbf{正交矩阵}（$\boldsymbol{V}^T \boldsymbol{V} = \boldsymbol{I}_n$），其列向量 $\boldsymbol{v}_1, \boldsymbol{v}_2, \cdots, \boldsymbol{v}_n$ 称为\textbf{右奇异向量}。
+\end{itemize}
+\end{definition}
+
+\begin{theorem}[奇异值与特征值的关系]
+设 $\boldsymbol{A}$ 为 $m \times n$ 实矩阵，则：
+\begin{enumerate}
+    \item $\boldsymbol{A}^T \boldsymbol{A}$ 的特征值为 $\lambda_i = \sigma_i^2$，对应的特征向量为 $\boldsymbol{v}_i$（右奇异向量）。
+    \item $\boldsymbol{A} \boldsymbol{A}^T$ 的特征值为 $\lambda_i = \sigma_i^2$，对应的特征向量为 $\boldsymbol{u}_i$（左奇异向量）。
+    \item $\boldsymbol{A} \boldsymbol{v}_i = \sigma_i \boldsymbol{u}_i$，$\boldsymbol{A}^T \boldsymbol{u}_i = \sigma_i \boldsymbol{v}_i$。
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\textbf{证明}：
+\begin{enumerate}
+    \item 由 $\boldsymbol{A} = \boldsymbol{U} \boldsymbol{\Sigma} \boldsymbol{V}^T$，有：
+    \[
+    \boldsymbol{A}^T \boldsymbol{A} = (\boldsymbol{V} \boldsymbol{\Sigma}^T \boldsymbol{U}^T)(\boldsymbol{U} \boldsymbol{\Sigma} \boldsymbol{V}^T) = \boldsymbol{V} \boldsymbol{\Sigma}^T \boldsymbol{\Sigma} \boldsymbol{V}^T
+    \]
+    其中 $\boldsymbol{\Sigma}^T \boldsymbol{\Sigma}$ 是 $n \times n$ 对角矩阵，对角元为 $\sigma_1^2, \sigma_2^2, \cdots, \sigma_r^2, 0, \cdots, 0$。
+    \item 因此 $\boldsymbol{A}^T \boldsymbol{A} \boldsymbol{v}_i = \sigma_i^2 \boldsymbol{v}_i$，即 $\boldsymbol{v}_i$ 是 $\boldsymbol{A}^T \boldsymbol{A}$ 的特征向量，特征值为 $\sigma_i^2$。
+    \item 同理 $\boldsymbol{A} \boldsymbol{A}^T = \boldsymbol{U} \boldsymbol{\Sigma} \boldsymbol{\Sigma}^T \boldsymbol{U}^T$，$\boldsymbol{A} \boldsymbol{A}^T \boldsymbol{u}_i = \sigma_i^2 \boldsymbol{u}_i$。$\square$
+\end{enumerate}
+\end{proof}
+
+\section{SVD 的计算方法}
+
+\begin{algobox}
+\algorithmname{SVD 计算步骤}
+\begin{enumerate}[label=\arabic*.]
+    \item 计算 $\boldsymbol{A}^T \boldsymbol{A}$（$n \times n$ 矩阵）。
+    \item 求 $\boldsymbol{A}^T \boldsymbol{A}$ 的特征值 $\lambda_1 \geq \lambda_2 \geq \cdots \geq \lambda_n \geq 0$ 和单位特征向量 $\boldsymbol{v}_1, \cdots, \boldsymbol{v}_n$。
+    \item 奇异值 $\sigma_i = \sqrt{\lambda_i}$。
+    \item 构造 $\boldsymbol{\Sigma}$（$m \times n$ 矩阵，对角元为 $\sigma_1, \cdots, \sigma_r, 0, \cdots, 0$）。
+    \item 计算左奇异向量：$\boldsymbol{u}_i = \frac{1}{\sigma_i} \boldsymbol{A} \boldsymbol{v}_i$，$i = 1, \cdots, r$。
+    \item 对 $\boldsymbol{u}_{r+1}, \cdots, \boldsymbol{u}_m$，用 Gram-Schmidt 正交化扩充为标准正交基。
+    \item 构造 $\boldsymbol{U} = [\boldsymbol{u}_1, \cdots, \boldsymbol{u}_m]$，$\boldsymbol{V} = [\boldsymbol{v}_1, \cdots, \boldsymbol{v}_n]$。
+    \item 输出 $\boldsymbol{A} = \boldsymbol{U} \boldsymbol{\Sigma} \boldsymbol{V}^T$。
+\end{enumerate}
+\end{algobox}
+
+\begin{examfocus}
+\textbf{SVD 计算的注意事项}：
+\begin{itemize}
+    \item 当 $n \ll m$ 时，先算 $\boldsymbol{A}^T \boldsymbol{A}$ 更高效（$n \times n$ 的特征值分解 vs $m \times m$）。
+    \item 当 $m \ll n$ 时，可以先算 $\boldsymbol{A} \boldsymbol{A}^T$。
+    \item 奇异值按从大到小排序：$\sigma_1 \geq \sigma_2 \geq \cdots \geq \sigma_r > 0$。
+    \item 奇异值的个数等于矩阵的秩 $r$。
+\end{itemize}
+\end{examfocus}
+
+\begin{example}[SVD 手算示例]
+设 $\boldsymbol{A} = \begin{pmatrix} 3 & 0 \\ 0 & -2 \\ 0 & 0 \end{pmatrix}$，求 $\boldsymbol{A}$ 的 SVD。
+
+\textbf{解}：
+\begin{enumerate}
+    \item $\boldsymbol{A}^T \boldsymbol{A} = \begin{pmatrix} 3 & 0 & 0 \\ 0 & -2 & 0 \end{pmatrix} \begin{pmatrix} 3 & 0 \\ 0 & -2 \\ 0 & 0 \end{pmatrix} = \begin{pmatrix} 9 & 0 \\ 0 & 4 \end{pmatrix}$。
+    \item 特征值：$\lambda_1 = 9$，$\lambda_2 = 4$。
+    \item 奇异值：$\sigma_1 = 3$，$\sigma_2 = 2$。
+    \item 特征向量：$\boldsymbol{v}_1 = (1, 0)^T$，$\boldsymbol{v}_2 = (0, 1)^T$。
+    \item 左奇异向量：$\boldsymbol{u}_1 = \frac{1}{3} \boldsymbol{A} \boldsymbol{v}_1 = \frac{1}{3}(3, 0, 0)^T = (1, 0, 0)^T$。
+    $\boldsymbol{u}_2 = \frac{1}{2} \boldsymbol{A} \boldsymbol{v}_2 = \frac{1}{2}(0, -2, 0)^T = (0, -1, 0)^T$。
+    \item 扩充 $\boldsymbol{u}_3$ 使 $\boldsymbol{U}$ 为正交矩阵：$\boldsymbol{u}_3 = (0, 0, 1)^T$。
+    \item $\boldsymbol{U} = \begin{pmatrix} 1 & 0 & 0 \\ 0 & -1 & 0 \\ 0 & 0 & 1 \end{pmatrix}$，$\boldsymbol{\Sigma} = \begin{pmatrix} 3 & 0 \\ 0 & 2 \\ 0 & 0 \end{pmatrix}$，$\boldsymbol{V} = \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}$。
+    \item 验证：$\boldsymbol{U} \boldsymbol{\Sigma} \boldsymbol{V}^T = \begin{pmatrix} 1 & 0 & 0 \\ 0 & -1 & 0 \\ 0 & 0 & 1 \end{pmatrix} \begin{pmatrix} 3 & 0 \\ 0 & 2 \\ 0 & 0 \end{pmatrix} \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix} = \begin{pmatrix} 3 & 0 \\ 0 & -2 \\ 0 & 0 \end{pmatrix} = \boldsymbol{A}$。$\square$
+\end{enumerate}
+\end{example}
+
+\newpage
+\section{SVD 的性质与应用}
+
+\begin{theorem}[SVD 的基本性质]
+\begin{enumerate}
+    \item $\boldsymbol{A}$ 的秩等于非零奇异值的个数：$\text{rank}(\boldsymbol{A}) = r$。
+    \item $\boldsymbol{A}$ 的 Frobenius 范数：$\|\boldsymbol{A}\|_F = \sqrt{\sum_{i=1}^{r} \sigma_i^2}$。
+    \item $\boldsymbol{A}$ 的谱范数（2-范数）：$\|\boldsymbol{A}\|_2 = \sigma_1$（最大奇异值）。
+    \item $\boldsymbol{A}$ 的 Moore-Penrose 伪逆：
+    \[
+    \boldsymbol{A}^+ = \boldsymbol{V} \boldsymbol{\Sigma}^+ \boldsymbol{U}^T
+    \]
+    其中 $\boldsymbol{\Sigma}^+$ 是 $n \times m$ 矩阵，对角元为 $1/\sigma_1, 1/\sigma_2, \cdots, 1/\sigma_r, 0, \cdots, 0$。
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Eckart-Young 定理 --- 最优低秩近似]
+设 $\boldsymbol{A}$ 的 SVD 为 $\boldsymbol{A} = \sum_{i=1}^{r} \sigma_i \boldsymbol{u}_i \boldsymbol{v}_i^T$。则对任意 $k < r$，矩阵
+\[
+\boldsymbol{A}_k = \sum_{i=1}^{k} \sigma_i \boldsymbol{u}_i \boldsymbol{v}_i^T = \boldsymbol{U}_k \boldsymbol{\Sigma}_k \boldsymbol{V}_k^T
+\]
+是所有秩为 $k$ 的矩阵中，使 $\|\boldsymbol{A} - \boldsymbol{A}_k\|_2$（或 $\|\boldsymbol{A} - \boldsymbol{A}_k\|_F$）最小的矩阵。
+
+即：\textbf{截断 SVD 给出了矩阵的最佳低秩近似}。
+\end{theorem}
+
+\begin{proofidea}
+\textbf{证明思路}：
+\begin{enumerate}
+    \item 将 $\boldsymbol{A}$ 写为奇异值的外积和：$\displaystyle \boldsymbol{A} = \sum_{i=1}^{r} \sigma_i \boldsymbol{u}_i \boldsymbol{v}_i^T$。
+    \item 取前 $k$ 项得到 $\boldsymbol{A}_k$，其秩为 $k$。
+    \item 误差 $\boldsymbol{A} - \boldsymbol{A}_k = \sum_{i=k+1}^{r} \sigma_i \boldsymbol{u}_i \boldsymbol{v}_i^T$。
+    \item 谱范数误差：$\|\boldsymbol{A} - \boldsymbol{A}_k\|_2 = \sigma_{k+1}$。
+    \item Frobenius 范数误差：$\|\boldsymbol{A} - \boldsymbol{A}_k\|_F^2 = \sum_{i=k+1}^{r} \sigma_i^2$。
+    \item 可以证明对任意秩为 $k$ 的矩阵 $\boldsymbol{B}$，$\|\boldsymbol{A} - \boldsymbol{B}\|_2 \geq \sigma_{k+1}$。因此 $\boldsymbol{A}_k$ 是最优的。$\square$
+\end{enumerate}
+\end{proofidea}
+
+\begin{examfocus}
+\textbf{SVD 的重要应用}：
+\begin{itemize}
+    \item \textbf{数据压缩}：用前 $k$ 个奇异值近似原矩阵，存储量从 $m \times n$ 降为 $k(m + n + 1)$。
+    \item \textbf{推荐系统}：用户-物品评分矩阵的低秩近似（矩阵补全）。
+    \item \textbf{主成分分析 (PCA)}：PCA 可以通过 SVD 高效计算（见第九章）。
+    \item \textbf{求解最小二乘问题}：$\min_{\xb} \|\boldsymbol{A}\xb - \yb\|_2$ 的解为 $\widetilde{\xb} = \boldsymbol{A}^+ \yb$。
+    \item \textbf{图像压缩}：将图像视为矩阵，用截断 SVD 近似。
+\end{itemize}
+\end{examfocus}
+
+\newpage
+\section{本章小结与课后自测}
+
+\subsection{核心公式速查表}
+\begin{enumerate}
+    \item \textbf{SVD 分解}：$\boldsymbol{A} = \boldsymbol{U} \boldsymbol{\Sigma} \boldsymbol{V}^T$
+    \item \textbf{奇异值与特征值}：$\sigma_i^2 = \lambda_i(\boldsymbol{A}^T \boldsymbol{A}) = \lambda_i(\boldsymbol{A} \boldsymbol{A}^T)$
+    \item \textbf{奇异值关系}：$\boldsymbol{A} \boldsymbol{v}_i = \sigma_i \boldsymbol{u}_i$
+    \item \textbf{伪逆}：$\boldsymbol{A}^+ = \boldsymbol{V} \boldsymbol{\Sigma}^+ \boldsymbol{U}^T$
+    \item \textbf{Eckart-Young}：$\displaystyle \boldsymbol{A}_k = \sum_{i=1}^{k} \sigma_i \boldsymbol{u}_i \boldsymbol{v}_i^T$ 是最佳 $k$ 秩近似
+    \item \textbf{近似误差}：$\|\boldsymbol{A} - \boldsymbol{A}_k\|_2 = \sigma_{k+1}$
+\end{enumerate}
+
+\subsection{自测题}
+\begin{enumerate}
+    \item \textbf{计算题}：求矩阵 $\boldsymbol{A} = \begin{pmatrix} 1 & 0 \\ 0 & -2 \\ 0 & 0 \end{pmatrix}$ 的 SVD。\\
+    \textit{答案：$\boldsymbol{A}^T \boldsymbol{A} = \text{diag}(1, 4)$，$\sigma_1 = 2, \sigma_2 = 1$，$\boldsymbol{v}_1 = (0,1)^T, \boldsymbol{v}_2 = (1,0)^T$，$\boldsymbol{u}_1 = (0,-1,0)^T, \boldsymbol{u}_2 = (1,0,0)^T$，补充 $\boldsymbol{u}_3 = (0,0,1)^T$。}
+
+    \item \textbf{证明题}：证明 $\text{rank}(\boldsymbol{A}) = \text{rank}(\boldsymbol{A}^T \boldsymbol{A})$。\\
+    \textit{答案：$\boldsymbol{A}\xb = \boldsymbol{0} \iff \boldsymbol{A}^T\boldsymbol{A}\xb = \boldsymbol{0}$，所以 $\text{Null}(\boldsymbol{A}) = \text{Null}(\boldsymbol{A}^T\boldsymbol{A})$，由秩-零化度定理得证。}
+
+    \item \textbf{简答题}：Eckart-Young 定理说明了什么？它在数据分析中有何意义？\\
+    \textit{答案：截断 SVD 给出了最佳低秩近似。意义：可以用少量主成分/奇异值近似大数据，实现降维和去噪。}
+
+    \item \textbf{填空题}：矩阵 $\boldsymbol{A}$ 的最大奇异值 $\sigma_1 = \|\boldsymbol{A}\|_2$（谱范数），Frobenius 范数 $\|\boldsymbol{A}\|_F = \underline{\hspace{3cm}}$。\\
+    \textit{答案：$\sqrt{\sum_{i=1}^{r} \sigma_i^2}$。}
+\end{enumerate}
+
+\vspace{1cm}
+\begin{center}
+\textit{--- Chapter 8 End, Next: Chapter 9 (PCA) ---}
+\end{center}
+
+\end{document}

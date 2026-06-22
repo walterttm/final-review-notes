@@ -1,0 +1,387 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+% 基础宏包
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+% 定理环境设置
+\newtheorem{definition}{定义}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}{引理}[section]
+\newtheorem{corollary}{推论}[section]
+\newtheorem{example}{例子}[section]
+\newtheorem{remark}{注记}[section]
+
+% 自定义颜色框环境
+\newtcolorbox{intuition}{
+    colback=blue!5!white,
+    colframe=blue!75!black,
+    fonttitle=\bfseries,
+    title=【通俗理解与概念由来】,
+    breakable
+}
+
+\newtcolorbox{proofidea}{
+    colback=green!5!white,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    title=【证明思路与细节剖析】,
+    breakable
+}
+
+\newtcolorbox{checklist}{
+    colback=red!5!white,
+    colframe=red!75!black,
+    fonttitle=\bfseries,
+    title=【写作与排版 Checklist】
+}
+
+\newtcolorbox{examfocus}{
+    colback=orange!5!white,
+    colframe=orange!80!black,
+    fonttitle=\bfseries,
+    title=【考试重点与避坑指南】,
+    breakable
+}
+
+% 数学符号简写
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\Y}{\mathcal{Y}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\Lc}{\mathcal{L}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\thetah}{\hat{\theta}}
+\newcommand{\xb}{\boldsymbol{x}}
+\newcommand{\wb}{\boldsymbol{w}}
+\newcommand{\yb}{\boldsymbol{y}}
+\newcommand{\hb}{\boldsymbol{h}}
+\newcommand{\zb}{\boldsymbol{z}}
+
+\title{\textbf{数据建模与分析 讲义：第十一章}\\ \large 深度学习基础}
+\author{基于李航《统计学习方法》第23-24, 28章及课程扩展}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{checklist}
+\textbf{本章写作自检清单：}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{符号一致性}：网络层 $l$，激活函数 $\sigma(\cdot)$，损失函数 $J$。
+    \item \textbf{大括号闭合}：严禁在自定义宏或 tcolorbox 参数中出现未匹配的 \texttt{\}}。
+    \item \textbf{枚举环境规范}：所有列表使用 \texttt{enumerate} 或 \texttt{itemize}。
+\end{enumerate}
+\end{checklist}
+
+\tableofcontents
+\newpage
+
+\section{前馈神经网络}
+
+\begin{intuition}
+\textbf{为什么需要深度学习？}
+线性模型（如 Logistic 回归）只能学习线性决策边界。但现实世界的问题（图像识别、自然语言处理）是非线性的。
+
+深度学习的思路：把多个线性变换通过\textbf{非线性激活函数}串联起来。即使每一层都是线性的，经过非线性激活后再线性变换，就能逼近任意复杂的函数。
+
+\textbf{万能近似定理}：一个只有单层隐藏神经元的前馈网络，只要有足够多的神经元，就能以任意精度逼近任意连续函数。
+\end{intuition}
+
+\begin{definition}[前馈神经网络]
+设有一个 $L$ 层的前馈神经网络，输入为 $\xb \in \R^{d_0}$。
+
+第 $l$ 层的计算为：
+\[
+\hb^{(l)} = \sigma(\boldsymbol{W}^{(l)} \hb^{(l-1)} + \boldsymbol{b}^{(l)})
+\]
+其中：
+\begin{itemize}
+    \item $\boldsymbol{W}^{(l)} \in \R^{d_l \times d_{l-1}}$ 是第 $l$ 层的权值矩阵。
+    \item $\boldsymbol{b}^{(l)} \in \R^{d_l}$ 是第 $l$ 层的偏置向量。
+    \item $\sigma(\cdot)$ 是激活函数（如 ReLU、Sigmoid、Tanh）。
+    \item $\hb^{(0)} = \xb$ 为输入层，$\hb^{(L)}$ 为输出层。
+\end{itemize}
+\end{definition}
+
+\begin{definition}[常用激活函数]
+\begin{enumerate}
+    \item \textbf{Sigmoid}：$\displaystyle \sigma(x) = \frac{1}{1 + e^{-x}}$，值域 $(0, 1)$。缺点：梯度消失（导数最大值为 0.25）。
+    \item \textbf{Tanh}：$\displaystyle \tanh(x) = \frac{e^x - e^{-x}}{e^x + e^{-x}}$，值域 $(-1, 1)$，零中心化。
+    \item \textbf{ReLU}：$\displaystyle \text{ReLU}(x) = \max(0, x)$，值域 $[0, +\infty)$。优点：计算简单，缓解梯度消失。
+    \item \textbf{Softmax}（输出层）：$\displaystyle P(y = c_k | \xb) = \frac{e^{z_k}}{\sum_{j=1}^{K} e^{z_j}}$，将 logits 转换为概率分布。
+\end{enumerate}
+\end{definition}
+
+\section{反向传播算法 (Backpropagation)}
+
+\begin{intuition}
+\textbf{反向传播是什么？}
+想象你在玩一个保龄球游戏，球瓶倒了几个。你要想知道"哪个球的投掷方式有问题"。正向传播是"投球 -> 看结果"，反向传播是"看结果 -> 追溯是哪个动作导致"。
+
+数学上，反向传播就是\textbf{链式法则}的高效应用：从输出层的误差开始，逐层向后计算每个参数的梯度。
+\end{intuition}
+
+\begin{theorem}[反向传播公式推导]
+设网络的损失函数为 $J$，第 $l$ 层的净输入为 $z^{(l)} = \boldsymbol{W}^{(l)} h^{(l-1)} + \boldsymbol{b}^{(l)}$，激活输出为 $h^{(l)} = \sigma(z^{(l)})$。
+
+定义第 $l$ 层的\textbf{误差项}（Error / Sensitivity）：
+\[
+\boldsymbol{\delta}^{(l)} = \frac{\partial J}{\partial \boldsymbol{z}^{(l)}}
+\]
+
+\textbf{反向传播公式}：
+\begin{enumerate}
+    \item \textbf{输出层误差}：
+    \[
+    \boldsymbol{\delta}^{(L)} = \frac{\partial J}{\partial \boldsymbol{z}^{(L)}} = \frac{\partial J}{\partial \boldsymbol{h}^{(L)}} \odot \sigma'(\boldsymbol{z}^{(L)})
+    \]
+    其中 $\odot$ 表示逐元素乘（Hadamard 积）。
+    \item \textbf{隐藏层误差}（从后往前递推）：
+    \[
+    \boldsymbol{\delta}^{(l)} = ((\boldsymbol{W}^{(l+1)})^T \boldsymbol{\delta}^{(l+1)}) \odot \sigma'(\boldsymbol{z}^{(l)})
+    \]
+    \item \textbf{梯度}：
+    \[
+    \frac{\partial J}{\partial \boldsymbol{W}^{(l)}} = \boldsymbol{\delta}^{(l)} (\boldsymbol{h}^{(l-1)})^T
+    \]
+    \[
+    \frac{\partial J}{\partial \boldsymbol{b}^{(l)}} = \boldsymbol{\delta}^{(l)}
+    \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\textbf{证明}（以两层网络为例）：
+
+\textbf{第一步：输出层梯度}
+\[
+\frac{\partial J}{\partial z_j^{(L)}} = \sum_k \frac{\partial J}{\partial h_k^{(L)}} \frac{\partial h_k^{(L)}}{\partial z_j^{(L)}} = \frac{\partial J}{\partial h_j^{(L)}} \cdot \sigma'(z_j^{(L)})
+\]
+即 $\boldsymbol{\delta}^{(L)} = \frac{\partial J}{\partial \boldsymbol{h}^{(L)}} \odot \sigma'(\boldsymbol{z}^{(L)})$。
+
+\textbf{第二步：隐藏层误差递推}
+\[
+\boldsymbol{\delta}^{(l)} = \frac{\partial J}{\partial \boldsymbol{z}^{(l)}} = (\boldsymbol{W}^{(l+1)})^T \boldsymbol{\delta}^{(l+1)} \odot \sigma'(\boldsymbol{z}^{(l)})
+\]
+这是因为 $\displaystyle \frac{\partial z_k^{(l+1)}}{\partial z_j^{(l)}} = W_{kj}^{(l+1)} \sigma'(z_j^{(l)})$。
+
+\textbf{第三步：参数梯度}
+\[
+\frac{\partial J}{\partial W_{ij}^{(l)}} = \frac{\partial J}{\partial z_i^{(l)}} \cdot \frac{\partial z_i^{(l)}}{\partial W_{ij}^{(l)}} = \delta_i^{(l)} \cdot h_j^{(l-1)}
+\]
+即 $\displaystyle \frac{\partial J}{\partial \boldsymbol{W}^{(l)}} = \boldsymbol{\delta}^{(l)} (\boldsymbol{h}^{(l-1)})^T$。$\square$
+\end{proof}
+
+\begin{examfocus}
+\textbf{反向传播的核心要点}：
+\begin{itemize}
+    \item 本质是\textbf{链式法则}的逐层应用。
+    \item 误差项 $\boldsymbol{\delta}^{(l)}$ 表示损失函数对该层净输入的敏感度。
+    \item 反向传播从输出层开始，逐层向前递推。
+    \item \textbf{梯度消失问题}：当使用 Sigmoid/Tanh 时，$\sigma'(z)$ 很小，多层连乘后梯度接近 0。ReLU 缓解了这个问题（正区间的导数为 1）。
+    \item \textbf{常见损失函数}：
+    \begin{itemize}
+        \item 回归：均方损失 $J = \frac{1}{2}\sum (y_i - \hat{y}_i)^2$。
+        \item 分类（交叉熵）：$J = -\sum_{k} y_k \log \hat{y}_k$。
+    \end{itemize}
+\end{itemize}
+\end{examfocus}
+
+\newpage
+\section{卷积神经网络 (CNN)}
+
+\begin{intuition}
+\textbf{为什么需要 CNN？}
+全连接网络处理图像时有个大问题：参数量太大。一张 $1000 \times 1000$ 的图像，第一层就有 $10^6$ 个输入，如果第一层有 1000 个神经元，就需要 $10^9$ 个参数！
+
+CNN 的两个核心思想：
+\begin{enumerate}
+    \item \textbf{局部连接}：每个神经元只关注图像的一小块区域（卷积核），而不是整张图。
+    \item \textbf{权值共享}：同一个卷积核在整个图像上滑动，共享同一组参数。
+\end{enumerate}
+这大大减少了参数量，同时也利用了图像的局部相关性。
+\end{intuition}
+
+\begin{definition}[卷积运算]
+设输入为 $\boldsymbol{X} \in \R^{H \times W}$，卷积核为 $\boldsymbol{K} \in \R^{k \times k}$，输出（特征图）为 $\boldsymbol{Y}$：
+\[
+Y_{i,j} = \sum_{m=0}^{k-1} \sum_{n=0}^{k-1} K_{m,n} \cdot X_{i+m, j+n}
+\]
+考虑步长 (stride) $s$ 和填充 (padding) $p$，输出的尺寸为：
+\[
+H_{\text{out}} = \left\lfloor \frac{H_{\text{in}} - k + 2p}{s} \right\rfloor + 1, \quad W_{\text{out}} = \left\lfloor \frac{W_{\text{in}} - k + 2p}{s} \right\rfloor + 1
+\]
+\end{definition}
+
+\begin{definition}[池化层]
+池化（Pooling）用于降采样，减少特征图的尺寸：
+\begin{enumerate}
+    \item \textbf{最大池化}（Max Pooling）：取窗口内的最大值。
+    \item \textbf{平均池化}（Average Pooling）：取窗口内的平均值。
+\end{enumerate}
+池化层没有可学习参数。
+\end{definition}
+
+\section{循环神经网络 (RNN)}
+
+\begin{definition}[RNN 的基本结构]
+RNN 用于处理序列数据，其核心是引入了\textbf{隐藏状态} $\boldsymbol{h}_t$，它携带了之前所有时刻的信息：
+\[
+\boldsymbol{h}_t = \sigma(\boldsymbol{W}_{hh} \boldsymbol{h}_{t-1} + \boldsymbol{W}_{xh} \boldsymbol{x}_t + \boldsymbol{b})
+\]
+\[
+\boldsymbol{y}_t = \boldsymbol{W}_{yh} \boldsymbol{h}_t + \boldsymbol{c}
+\]
+\end{definition}
+
+\begin{definition}[LSTM 门控机制]
+LSTM（Long Short-Term Memory）通过三个门控制信息的流动：
+\begin{enumerate}
+    \item \textbf{遗忘门}：$f_t = \sigma(\boldsymbol{W}_f \cdot [\boldsymbol{h}_{t-1}, \boldsymbol{x}_t] + \boldsymbol{b}_f)$
+    \item \textbf{输入门}：$i_t = \sigma(\boldsymbol{W}_i \cdot [\boldsymbol{h}_{t-1}, \boldsymbol{x}_t] + \boldsymbol{b}_i)$，候选细胞状态 $\tilde{\boldsymbol{C}}_t = \tanh(\boldsymbol{W}_C \cdot [\boldsymbol{h}_{t-1}, \boldsymbol{x}_t] + \boldsymbol{b}_C)$
+    \item \textbf{输出门}：$o_t = \sigma(\boldsymbol{W}_o \cdot [\boldsymbol{h}_{t-1}, \boldsymbol{x}_t] + \boldsymbol{b}_o)$
+    \item 细胞状态更新：$\boldsymbol{C}_t = f_t \odot \boldsymbol{C}_{t-1} + i_t \odot \tilde{\boldsymbol{C}}_t$
+    \item 隐藏状态：$\boldsymbol{h}_t = o_t \odot \tanh(\boldsymbol{C}_t)$
+\end{enumerate}
+\end{definition}
+
+\newpage
+\section{Transformer 与自注意力}
+
+\begin{intuition}
+\textbf{为什么需要 Transformer？}
+RNN 处理序列时有一个致命问题：它是"串行"的，必须先处理 $t-1$ 才能处理 $t$。这不仅训练慢，而且长距离依赖（第一个词和最后一个词的关系）很难捕捉。
+
+Transformer 的思路极其简洁优美：\textbf{完全抛弃循环，用"自注意力"（Self-Attention）一次性看全序列}。每个词都能"关注"到序列中的所有其他词，并根据相关性分配不同的权重。
+
+这就像一个团队讨论问题时，每个人同时倾听所有人的发言，然后决定自己最关心哪些人的观点。
+\end{intuition}
+
+\begin{definition}[Scaled Dot-Product Attention]
+\[
+\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V
+\]
+其中：
+\begin{itemize}
+    \item $Q \in \R^{n \times d_k}$：查询矩阵（Query）
+    \item $K \in \R^{m \times d_k}$：键矩阵（Key）
+    \item $V \in \R^{m \times d_v}$：值矩阵（Value）
+    \item $d_k$ 是键的维度，$\sqrt{d_k}$ 是缩放因子（防止 softmax 梯度消失）。
+\end{itemize}
+\end{definition}
+
+\begin{definition}[多头注意力 (Multi-Head Attention)]
+\[
+\text{MultiHead}(Q, K, V) = \text{Concat}(\text{head}_1, \text{head}_2, \cdots, \text{head}_h) \boldsymbol{W}^O
+\]
+其中 $\text{head}_i = \text{Attention}(Q\boldsymbol{W}_i^Q, K\boldsymbol{W}_i^K, V\boldsymbol{W}_i^V)$，$\boldsymbol{W}_i^Q \in \R^{d_{model} \times d_k}$，$\boldsymbol{W}_i^K \in \R^{d_{model} \times d_k}$，$\boldsymbol{W}_i^V \in \R^{d_{model} \times d_v}$。
+\end{definition}
+
+\begin{definition}[位置编码 (Positional Encoding)]
+Transformer 没有序列顺序的概念，需要显式注入位置信息：
+\[
+PE_{(pos, 2i)} = \sin\left(\frac{pos}{10000^{2i/d_{model}}}\right), \quad PE_{(pos, 2i+1)} = \cos\left(\frac{pos}{10000^{2i/d_{model}}}\right)
+\]
+\end{definition}
+
+\begin{definition}[Transformer 编码器块]
+\[
+\boldsymbol{z} = \text{LayerNorm}(\boldsymbol{x} + \text{MultiHead}(\boldsymbol{x}))
+\]
+\[
+\boldsymbol{output} = \text{LayerNorm}(\boldsymbol{z} + \text{FFN}(\boldsymbol{z}))
+\]
+其中 FFN 是逐位置的全连接层：$\text{FFN}(\boldsymbol{x}) = \boldsymbol{W}_2 \cdot \text{ReLU}(\boldsymbol{W}_1 \boldsymbol{x} + \boldsymbol{b}_1) + \boldsymbol{b}_2$。
+\end{definition}
+
+\newpage
+\section{生成对抗网络 (GAN)}
+
+\begin{intuition}
+\textbf{GAN 的原理}：GAN 由两个网络组成：\textbf{生成器}（Generator）和\textbf{判别器}（Discriminator），它们在进行一场"猫鼠游戏"：
+\begin{itemize}
+    \item 生成器试图制造"假数据"骗过判别器。
+    \item 判别器努力分辨真假数据。
+    \item 两者不断博弈，最终生成器能产生以假乱真的数据。
+\end{itemize}
+这就像伪造钞票的罪犯（生成器）和警察（判别器）之间的军备竞赛。
+\end{intuition}
+
+\begin{definition}[GAN 的损失函数]
+生成器 $G$ 和判别器 $D$ 的对抗损失为：
+\[
+\min_G \max_D V(D, G) = \E_{\xb \sim p_{\text{data}}(\xb)}[\log D(\xb)] + \E_{\zb \sim p_{\zb}(\zb)}[\log(1 - D(G(\zb)))]
+\]
+其中：
+\begin{itemize}
+    \item $p_{\text{data}}(\xb)$ 是真实数据分布。
+    \item $p_{\zb}(\zb)$ 是先验噪声分布（如高斯分布）。
+    \item $D(\xb) \in [0, 1]$ 表示输入 $\xb$ 来自真实数据的概率。
+    \item $G(\zb)$ 是将噪声映射为"伪造数据"的生成器。
+\end{itemize}
+\end{definition}
+
+\begin{theorem}[GAN 的纳什均衡]
+当生成器和判别器都充分强大时，GAN 达到纳什均衡的充要条件是：
+\[
+p_g(\xb) = p_{\text{data}}(\xb)
+\]
+即生成分布完全匹配真实数据分布。此时最优判别器为 $D_{G^*}(\xb) = \frac{p_{\text{data}}(\xb)}{p_{\text{data}}(\xb) + p_g(\xb)} = \frac{1}{2}$。
+\end{theorem}
+
+\begin{examfocus}
+\textbf{GAN 的常见问题}：
+\begin{itemize}
+    \item \textbf{模式崩溃}（Mode Collapse）：生成器只生成少数几种样本，覆盖了真实分布的大部分模式。
+    \item \textbf{训练不稳定}：生成器和判别器的博弈难以平衡，容易发散。
+    \item \textbf{评估困难}：没有明确的指标衡量生成质量。
+\end{itemize}
+\end{examfocus}
+
+\newpage
+\section{本章小结与课后自测}
+
+\subsection{核心公式速查表}
+\begin{enumerate}
+    \item \textbf{前向传播}：$\boldsymbol{h}^{(l)} = \sigma(\boldsymbol{W}^{(l)} \boldsymbol{h}^{(l-1)} + \boldsymbol{b}^{(l)})$
+    \item \textbf{反向传播误差}：$\boldsymbol{\delta}^{(l)} = ((\boldsymbol{W}^{(l+1)})^T \boldsymbol{\delta}^{(l+1)}) \odot \sigma'(\boldsymbol{z}^{(l)})$
+    \item \textbf{梯度}：$\displaystyle \frac{\partial J}{\partial \boldsymbol{W}^{(l)}} = \boldsymbol{\delta}^{(l)} (\boldsymbol{h}^{(l-1)})^T$
+    \item \textbf{Attention}：$\displaystyle \text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V$
+    \item \textbf{位置编码}：正弦/余弦函数组合
+    \item \textbf{GAN 损失}：$\displaystyle \min_G \max_D \E[\log D(\xb)] + \E[\log(1 - D(G(\zb)))]$
+\end{enumerate}
+
+\subsection{自测题}
+\begin{enumerate}
+    \item \textbf{推导题}：推导两层神经网络的反向传播公式（从输出层误差到参数梯度）。\\
+    \textit{答案：见上面定理证明。}
+
+    \item \textbf{计算题}：给定输入尺寸 $32 \times 32$，卷积核 $3 \times 3$，步长 1，填充 0，求输出尺寸。\\
+    \textit{答案：$\lfloor (32 - 3 + 0)/1 \rfloor + 1 = 30$，输出 $30 \times 30$。}
+
+    \item \textbf{简答题}：说明 Transformer 中自注意力的计算复杂度，以及与 RNN 的比较。\\
+    \textit{答案：自注意力 $O(n^2 d)$，RNN 前向传播 $O(n d^2)$ 但可并行。Transformer 训练更快但序列长时内存消耗大。}
+
+    \item \textbf{证明题}：证明 GAN 最优判别器为 $D_G^*(\xb) = \frac{p_{\text{data}}(\xb)}{p_{\text{data}}(\xb) + p_g(\xb)}$。\\
+    \textit{答案：固定 $G$，对 $D$ 逐点最大化 $p_{\text{data}}(\xb)\log D(\xb) + p_g(\xb)\log(1-D(\xb))$，求导令为 0 即得。}
+\end{enumerate}
+
+\vspace{1cm}
+\begin{center}
+\textit{--- Chapter 11 End, Next: Chapter 12 (梯度优化) ---}
+\end{center}
+
+\end{document}

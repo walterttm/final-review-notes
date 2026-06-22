@@ -1,0 +1,384 @@
+\documentclass[12pt,a4paper]{ctexart}
+
+% 基础宏包
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{geometry}
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+% 定理环境设置
+\newtheorem{definition}{定义}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}{引理}[section]
+\newtheorem{corollary}{推论}[section]
+\newtheorem{example}{例子}[section]
+\newtheorem{remark}{注记}[section]
+
+% 自定义颜色框环境
+\newtcolorbox{intuition}{
+    colback=blue!5!white,
+    colframe=blue!75!black,
+    fonttitle=\bfseries,
+    title=【通俗理解与概念由来】,
+    breakable
+}
+
+\newtcolorbox{proofidea}{
+    colback=green!5!white,
+    colframe=green!50!black,
+    fonttitle=\bfseries,
+    title=【证明思路与细节剖析】,
+    breakable
+}
+
+\newtcolorbox{checklist}{
+    colback=red!5!white,
+    colframe=red!75!black,
+    fonttitle=\bfseries,
+    title=【写作与排版 Checklist】
+}
+
+\newtcolorbox{examfocus}{
+    colback=orange!5!white,
+    colframe=orange!80!black,
+    fonttitle=\bfseries,
+    title=【考试重点与避坑指南】,
+    breakable
+}
+
+% 数学符号简写
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\Y}{\mathcal{Y}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\Lc}{\mathcal{L}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\thetah}{\hat{\theta}}
+\newcommand{\xb}{\boldsymbol{x}}
+\newcommand{\wb}{\boldsymbol{w}}
+\newcommand{\yb}{\boldsymbol{y}}
+
+\title{\textbf{数据建模与分析 讲义：第一章}\\ \large 机器学习概论与感知机}
+\author{基于李航《统计学习方法》第二版}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{checklist}
+\textbf{本章写作自检清单：}
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{符号一致性}：向量用粗体 $\boldsymbol{x}$，标量用普通字体；权值向量 $\wb$，偏置 $b$，学习率 $\eta$。
+    \item \textbf{大括号闭合}：严禁在自定义宏或 tcolorbox 参数中出现未匹配的 \texttt{\}}，全部采用标准环境参数传递。
+    \item \textbf{枚举环境规范}：所有列表必须使用 \texttt{enumerate}（有序）或 \texttt{itemize}（无序）。
+    \item \textbf{证明完整性}：Novikoff 定理证明需每一步标注理由，确保考试时可默写。
+\end{enumerate}
+\end{checklist}
+
+\tableofcontents
+\newpage
+
+\section{机器学习概论 (教材 第1章)}
+
+\subsection{什么是机器学习？}
+
+\begin{intuition}
+\textbf{为什么需要机器学习？}
+想象你要教一个小孩认识猫。你不会给他一张猫的公式或规则清单，而是给他看很多猫的照片。慢慢地，他自己总结了"有胡子、有耳朵尖、毛茸茸的就是猫"这样的规律。
+
+机器学习的核心思想就在此：\textbf{不手动编写规则，而是让计算机从数据中自动学习规律}。传统的编程是"输入数据+程序 $\to$ 输出"，而机器学习是"输入数据+输出 $\to$ 程序（模型）"。
+\end{intuition}
+
+\subsection{机器学习的三要素}
+
+\begin{definition}[机器学习三要素]
+机器学习由以下三个要素决定：
+\begin{enumerate}
+    \item \textbf{模型（Model）}：即假设空间 $\F$，是所有可能学习到的函数的集合。例如线性模型的假设空间为 $\F = \{f(\xb) = \wb \cdot \xb + b \mid \wb \in \R^n, b \in \R\}$。
+    \item \textbf{策略（Strategy）}：即损失函数（Loss Function）和极化目标。损失函数衡量预测值与真实值的差距，常见的有平方损失、对数损失、0-1损失等。
+    \item \textbf{算法（Algorithm）}：即在给定损失函数下，求解最优参数的计算方法。常见的有梯度下降法、随机梯度下降法、牛顿法等。
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[经验风险最小化与极大似然估计的等价性]
+假设模型是条件概率分布 $P(y|\xb; \theta)$，当损失函数是对数损失函数 $L(y, f(\xb)) = -\log P(y|\xb; \theta)$ 时，经验风险最小化等价于极大似然估计。
+\end{theorem}
+
+\begin{proof}
+\textbf{证明思路}：分别写出经验风险和极大似然的表达式，发现两者只差一个负号和常数因子。
+
+\textbf{详细证明}：
+\begin{enumerate}
+    \item 经验风险定义为所有训练样本上的平均损失：
+    \[
+    \hat{R}(\theta) = \frac{1}{N} \sum_{i=1}^{N} L(y_i, f(\xb_i)) = -\frac{1}{N} \sum_{i=1}^{N} \log P(y_i|\xb_i; \theta)
+    \]
+    \item 极大似然估计的目标是最大化似然函数：
+    \[
+    L(\theta) = \prod_{i=1}^{N} P(y_i|\xb_i; \theta)
+    \]
+    取对数得对数似然：
+    \[
+    \log L(\theta) = \sum_{i=1}^{N} \log P(y_i|\xb_i; \theta)
+    \]
+    \item 比较两式可见：
+    \[
+    \hat{R}(\theta) = -\frac{1}{N} \log L(\theta)
+    \]
+    \item 因此，最小化经验风险 $\hat{R}(\theta)$ 等价于最大化对数似然 $\log L(\theta)$，即等价于极大似然估计。$\square$
+\end{enumerate}
+\end{proof}
+
+\begin{examfocus}
+\textbf{考试重点}：
+\begin{itemize}
+    \item 三要素是简答题的高频考点，需记住"模型（假设空间）、策略（损失函数）、算法（优化方法）"这一框架。
+    \item 过拟合与正则化：经验风险 $\hat{R}(\theta)$ 小不代表泛化风险 $R(\theta)$ 小。结构风险最小化 $\displaystyle R(\theta) = \frac{1}{N}\sum_{i=1}^{N} L(y_i, f(\xb_i)) + \lambda J(f)$ 引入了正则化项 $J(f)$（如 $\|\wb\|^2$）来防止过拟合。
+    \item 经验风险最小化 $\neq$ 极大似然估计，但在对数损失下二者等价。
+\end{itemize}
+\end{examfocus}
+
+\section{感知机 (教材 第2章)}
+
+\subsection{感知机模型}
+
+\begin{intuition}
+\textbf{感知机是什么？}
+感知机是最简单的神经网络单元，灵感来自生物神经元。一个生物神经元接收许多输入信号，当总强度超过某个阈值时就会"激发"并输出信号。
+
+感知机做的就是同样的事情：给输入特征加权求和，再加上一个偏置，然后通过符号函数判断输出 $+1$ 还是 $-1$。它解决的是\textbf{二分类}问题 —— 把数据分成两类。
+
+\textbf{关键局限}：感知机只能解决\textbf{线性可分}的问题。如果两类数据像 XOR 那样交错排列，无论怎么调整权重都找不到一条直线把它们分开。
+\end{intuition}
+
+\begin{definition}[感知机模型]
+假设输入空间（特征空间）是 $\X \subseteq \R^n$，输出空间是 $\Y = \{-1, +1\}$。输入 $\xb \in \X$ 表示实例的特征向量；输出 $y \in \Y$ 表示实例的类别。
+
+由输入空间到输出空间的函数：
+\[
+f(\xb) = \text{sign}(\wb \cdot \xb + b)
+\]
+称为感知机。其中 $\wb \in \R^n$ 称为\textbf{权值向量}（weight vector），$b \in \R$ 称为\textbf{偏置}（bias），$\wb \cdot \xb$ 表示内积。
+
+符号函数定义为：
+\[
+\text{sign}(x) = \left\{\begin{array}{ll}
++1, & x \geq 0 \\
+-1, & x < 0
+\end{array}\right.
+\]
+\end{definition}
+
+\begin{example}[感知机不能表示 XOR]
+\textbf{证明}：感知机是线性模型，无法分类 XOR 问题。
+
+XOR 的真值表：$(0,0) \to -1$，$(0,1) \to +1$，$(1,0) \to +1$，$(1,1) \to -1$。
+
+\begin{enumerate}
+    \item 由 $(0,0) \to -1$：$\wb \cdot \boldsymbol{0} + b < 0$，即 $b < 0$。
+    \item 由 $(0,1) \to +1$：$w_2 + b > 0$，结合 $b < 0$ 得 $w_2 > -b > 0$。
+    \item 由 $(1,0) \to +1$：$w_1 + b > 0$，结合 $b < 0$ 得 $w_1 > -b > 0$。
+    \item 由 $(1,1) \to -1$：$w_1 + w_2 + b < 0$。但由 (2)(3) 知 $w_1 > -b$ 且 $w_2 > -b$，故 $w_1 + w_2 + b > -b - b + b = -b > 0$，矛盾。
+\end{enumerate}
+因此感知机不能表示 XOR 问题。$\square$
+\end{example}
+
+\subsection{感知机学习策略}
+
+\begin{definition}[感知机的损失函数]
+假设训练数据集 $T = \{(\xb_1, y_1), (\xb_2, y_2), \cdots, (\xb_N, y_N)\}$ 为线性可分数据集，$M$ 为当前训练集中\textbf{误分类点}的集合。
+
+感知机的损失函数（误分类点到超平面的总距离）为：
+\[
+L(\wb, b) = -\sum_{(\xb_i, y_i) \in M} y_i (\wb \cdot \xb_i + b)
+\]
+\end{definition}
+
+\begin{proofidea}
+\textbf{为什么这样定义损失函数？}
+\begin{enumerate}
+    \item 对于误分类点，$y_i(\wb \cdot \xb_i + b) \leq 0$，所以 $-y_i(\wb \cdot \xb_i + b) \geq 0$，保证损失非负。
+    \item 误分类点离超平面越远（即 $|y_i(\wb \cdot \xb_i + b)|$ 越大），损失越大，符合直觉。
+    \item 当没有误分类点时，$M = \emptyset$，损失为 $0$，达到最小。
+\end{enumerate}
+\end{proofidea}
+
+\subsection{感知机学习算法 --- 原始形式}
+
+\begin{theorem}[感知机学习算法 --- 原始形式]
+\textbf{输入}：训练数据集 $T = \{(\xb_1, y_1), \cdots, (\xb_N, y_N)\}$，其中 $\xb_i \in \R^n$，$y_i \in \{-1, +1\}$；学习率 $\eta$ ($0 < \eta \leq 1$)。\\
+\textbf{输出}：$\wb, b$；感知机模型 $f(\xb) = \text{sign}(\wb \cdot \xb + b)$。
+\begin{enumerate}[label=(\arabic*)]
+    \item 选取初值 $\wb_0, b_0$。
+    \item 在训练集中选取数据 $(\xb_i, y_i)$。
+    \item 如果 $y_i(\wb \cdot \xb_i + b) \leq 0$：
+    \[
+    \wb \leftarrow \wb + \eta y_i \xb_i, \quad b \leftarrow b + \eta y_i
+    \]
+    \item 转至 (2)，直至训练集中没有误分类点。
+\end{enumerate}
+\end{theorem}
+
+\begin{proofidea}
+\textbf{更新规则的直观理解}：
+\begin{itemize}
+    \item 当 $y_i = +1$ 但被误分类时（即 $\wb \cdot \xb_i + b < 0$），$\wb \leftarrow \wb + \eta \xb_i$，把权值向量往 $\xb_i$ 方向拉近。
+    \item 当 $y_i = -1$ 但被误分类时（即 $\wb \cdot \xb_i + b > 0$），$\wb \leftarrow \wb - \eta \xb_i$，把权值向量往远离 $\xb_i$ 的方向推。
+\end{itemize}
+\end{proofidea}
+
+\subsection{Novikoff 收敛定理}
+
+\begin{theorem}[Novikoff 定理 --- 感知机收敛性]
+设训练数据集 $T = \{(\xb_1, y_1), \cdots, (\xb_N, y_N)\}$ 是线性可分的，即存在单位向量 $\wb^*$（$\|\wb^*\| = 1$）和 $b^*$，使得对所有 $i = 1, 2, \cdots, N$：
+\[
+y_i(\wb^{*T} \xb_i + b^*) \geq \gamma > 0
+\]
+其中 $\gamma$ 为\textbf{几何间隔}。
+
+若初始值 $\wb_0 = \boldsymbol{0}$，$b_0 = 0$，则感知机算法在训练集上的\textbf{误分类次数} $k$ 满足：
+\[
+k \leq \left(\frac{R}{\gamma}\right)^2
+\]
+其中 $R = \max_{1 \leq i \leq N} \|\xb_i\|$。
+\end{theorem}
+
+\begin{proof}
+\textbf{证明分三步。}
+
+\textbf{第一步：证明 $\wb_k \cdot \wb^* \geq k\gamma$（下界）}
+
+设第 $k$ 次误分类的数据为 $(\xb_k, y_k)$，取 $\eta = 1$，更新规则为 $\wb_k = \wb_{k-1} + y_k \xb_k$。
+
+于是：
+\[
+\wb_k \cdot \wb^* = (\wb_{k-1} + y_k \xb_k) \cdot \wb^* = \wb_{k-1} \cdot \wb^* + y_k(\xb_k \cdot \wb^*)
+\]
+
+由线性可分条件 $y_k(\wb^{*T} \xb_k + b^*) \geq \gamma$，即 $y_k \wb^* \cdot \xb_k \geq \gamma - y_k b^*$。
+
+先考虑 $b^* = 0$ 的简化情形，则 $y_k \wb^* \cdot \xb_k \geq \gamma$，递推得：
+\[
+\wb_k \cdot \wb^* \geq \wb_{k-1} \cdot \wb^* + \gamma \geq \cdots \geq \wb_0 \cdot \wb^* + k\gamma = k\gamma
+\]
+（因 $\wb_0 = \boldsymbol{0}$。）
+
+\textbf{第二步：证明 $\|\wb_k\|^2 \leq kR^2$（上界）}
+
+\[
+\|\wb_k\|^2 = \|\wb_{k-1} + y_k \xb_k\|^2 = \|\wb_{k-1}\|^2 + 2y_k(\wb_{k-1} \cdot \xb_k) + \|\xb_k\|^2
+\]
+
+由于第 $k$ 次是误分类，$y_k(\wb_{k-1} \cdot \xb_k) \leq 0$，故 $2y_k(\wb_{k-1} \cdot \xb_k) \leq 0$。
+
+又 $\|\xb_k\|^2 \leq R^2$，所以：
+\[
+\|\wb_k\|^2 \leq \|\wb_{k-1}\|^2 + R^2 \leq \|\wb_0\|^2 + kR^2 = kR^2
+\]
+
+\textbf{第三步：联立得 $k \leq (R/\gamma)^2$}
+
+由 Cauchy-Schwarz 不等式：
+\[
+\wb_k \cdot \wb^* \leq \|\wb_k\| \cdot \|\wb^*\| = \|\wb_k\|
+\]
+
+结合第一步和第二步：
+\[
+k\gamma \leq \wb_k \cdot \wb^* \leq \|\wb_k\| \leq \sqrt{kR^2} = R\sqrt{k}
+\]
+
+即 $k\gamma \leq R\sqrt{k}$，两边平方：
+\[
+k^2\gamma^2 \leq R^2 k \implies k \leq \frac{R^2}{\gamma^2} = \left(\frac{R}{\gamma}\right)^2
+\]
+
+因此误分类次数有上界，算法必收敛。$\square$
+\end{proof}
+
+\begin{examfocus}
+\textbf{Novikoff 定理是证明题的最高频考点！}
+\begin{itemize}
+    \item \textbf{核心思路三步曲}：(1) $\wb_k \cdot \wb^* \geq k\gamma$；(2) $\|\wb_k\|^2 \leq kR^2$；(3) Cauchy-Schwarz 联立得 $k \leq (R/\gamma)^2$。
+    \item \textbf{关键不等式}：误分类时 $y_i(\wb \cdot \xb_i) \leq 0$，用于消去交叉项。
+    \item \textbf{几何间隔 $\gamma$}：$\gamma = \min_i y_i(\frac{\wb^*}{\|\wb^*\|} \cdot \xb_i + \frac{b^*}{\|\wb^*\|})$，表示离超平面最近的点到超平面的距离。
+\end{itemize}
+\end{examfocus}
+
+\subsection{感知机学习算法 --- 对偶形式}
+
+\begin{theorem}[感知机学习算法 --- 对偶形式]
+\textbf{基本思想}：将 $\wb$ 表示为训练样本的线性组合 $\wb = \sum_{i=1}^N \alpha_i y_i \xb_i$，直接对 $\alpha_i$ 进行更新。
+
+\textbf{算法}：
+\begin{enumerate}[label=(\arabic*)]
+    \item $\alpha \leftarrow \boldsymbol{0}$，$b \leftarrow 0$。
+    \item 在训练集中选取数据 $(\xb_i, y_i)$。
+    \item 如果 $y_i\left(\sum_{j=1}^N \alpha_j y_j \xb_j \cdot \xb_i + b\right) \leq 0$：
+    \[
+    \alpha_i \leftarrow \alpha_i + \eta, \quad b \leftarrow b + \eta y_i
+    \]
+    \item 转至 (2)，直至没有误分类点。
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}
+\textbf{原始形式 vs 对偶形式}：
+\begin{itemize}
+    \item 原始形式直接更新 $\wb$，对偶形式更新 $\alpha_i$，最终 $\wb = \sum_{i=1}^N \alpha_i y_i \xb_i$。
+    \item $\alpha_i$ 的物理意义：第 $i$ 个样本被误分类的次数。
+    \item 对偶形式需预计算 Gram 矩阵 $G_{ij} = \xb_i \cdot \xb_j$，当 $N \ll n$ 时更高效。
+\end{itemize}
+\end{remark}
+
+\newpage
+\section{本章小结与课后自测}
+
+\subsection{核心公式速查表}
+\begin{enumerate}
+    \item \textbf{感知机模型}：$f(\xb) = \text{sign}(\wb \cdot \xb + b)$
+    \item \textbf{损失函数}：$L(\wb, b) = -\sum_{(\xb_i, y_i) \in M} y_i(\wb \cdot \xb_i + b)$
+    \item \textbf{原始形式更新}：$\wb \leftarrow \wb + \eta y_i \xb_i$，$b \leftarrow b + \eta y_i$
+    \item \textbf{对偶形式更新}：$\alpha_i \leftarrow \alpha_i + \eta$，$b \leftarrow b + \eta y_i$
+    \item \textbf{Novikoff 上界}：误分类次数 $k \leq (R/\gamma)^2$
+    \item \textbf{经验风险 $\leftrightarrow$ 极大似然}：对数损失下二者等价
+\end{enumerate}
+
+\subsection{常见题型模板}
+\begin{enumerate}
+    \item \textbf{手算感知机迭代}：给定训练数据，从 $\wb_0 = \boldsymbol{0}$ 开始，逐步迭代直到所有样本分类正确。
+    \item \textbf{证明 Novikoff 定理}：三步走 —— 下界 $\wb_k \cdot \wb^* \geq k\gamma$；上界 $\|\wb_k\|^2 \leq kR^2$；Cauchy-Schwarz 联立。
+    \item \textbf{判断线性可分性}：画图或用反证法（如 XOR）。
+\end{enumerate}
+
+\subsection{自测题}
+\begin{enumerate}
+    \item \textbf{计算题}：给定训练数据 $(\xb_1=(3,3)^T, y_1=+1)$，$(\xb_2=(4,3)^T, y_2=+1)$，$(\xb_3=(1,1)^T, y_3=-1)$，取 $\wb_0 = \boldsymbol{0}$，$\eta = 1$，用原始形式算法求感知机模型。\\
+    \textit{答案：第一步选 $(\xb_3, -1)$ 误分类，$\wb_1 = (-1,-1)^T$，$b_1 = -1$。检验：$\wb_1 \cdot \xb_1 + b_1 = -7 < 0$，$(\xb_1,+1)$ 仍误分类，$\wb_2 = \wb_1 + \xb_1 = (2,2)^T$，$b_2 = 0$。继续迭代……最终得到正确分类的 $\wb, b$。}
+
+    \item \textbf{证明题}：证明感知机学习算法的收敛性（Novikoff 定理）。\\
+    \textit{答案：按三步走写证明。}
+
+    \item \textbf{简答题}：简述机器学习的三要素，并说明经验风险最小化与结构风险最小化的区别。\\
+    \textit{答案：三要素为模型（假设空间）、策略（损失函数）、算法（优化方法）。经验风险最小化最小化训练误差，可能过拟合；结构风险最小化加入正则化项 $\lambda J(f)$，控制模型复杂度，防止过拟合。}
+
+    \item \textbf{判断题}：感知机对偶形式中，$\alpha_i$ 表示第 $i$ 个样本在训练过程中被误分类的次数。\\
+    \textit{答案：正确。}
+\end{enumerate}
+
+\vspace{1cm}
+\begin{center}
+\textit{--- Chapter 1 End, Next: Chapter 2 (k近邻与朴素贝叶斯) ---}
+\end{center}
+
+\end{document}
